@@ -66,6 +66,13 @@ Includes all data from `data/rawdata/`
 - **URL**: https://ecotyper.stanford.edu/carcinoma/
 ```
 
+```markdown
+## NIHMS1740510-supplement-10.xlsx
+
+- **Name**: Annotation of Cell State
+- **URL**: https://pmc.ncbi.nlm.nih.gov/articles/PMC8526411/#SM1 Table S4
+```
+
 ### data/rawdata/ccls
 
 ```markdown
