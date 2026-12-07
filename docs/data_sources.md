@@ -58,6 +58,14 @@ Includes all data from `data/rawdata/`
 - **URL**: https://portal.gdc.cancer.gov/projects/TCGA-BRCA
 ```
 
+```markdown
+## TCGA_cell_state_assignments.tsv
+
+- **Name**: TCGA Cell State Assignments from Ecotyper
+- **Download date**: December 7, 2026
+- **URL**: https://ecotyper.stanford.edu/carcinoma/
+```
+
 ### data/rawdata/ccls
 
 ```markdown
