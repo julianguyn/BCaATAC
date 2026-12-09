@@ -73,6 +73,13 @@ Includes all data from `data/rawdata/`
 - **URL**: https://pmc.ncbi.nlm.nih.gov/articles/PMC8526411/#SM1 Table S4
 ```
 
+```markdown
+## TCGA.Kallisto.fullIDs.cibersort.relative.tsv
+
+- **Name**: CIBERSORT immune fractions
+- **URL**: https://gdc.cancer.gov/about-data/publications/panimmune
+```
+
 ### data/rawdata/ccls
 
 ```markdown

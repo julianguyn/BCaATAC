@@ -5,6 +5,7 @@ suppressPackageStartupMessages({
 })
 
 source("utils/get_data.R")
+source("utils/palettes.R")
 
 ###########################################################
 # Load in data
@@ -13,21 +14,112 @@ source("utils/get_data.R")
 # load in metadata
 meta <- read.csv("data/rawdata/TCGA/TCGA_sourcefiles.csv")
 
+# label dup
+dup <- "TCGA.A2.A0T4"
+
 # load in ecotypes
 ecotypes <- read.table("data/rawdata/tcga/TCGA_cell_state_assignments.tsv", header = TRUE)
-ecotypes$TCGA_ID <- sub("^(TCGA\\.[^.]+\\.[^.]+).*", "\\1", ecotypes$TCGA_ID)
-ecotypes <- ecotypes[ecotypes$TCGA_ID %in% meta$Sample.Name,]
+ecotypes$sample_id <- sub("^(TCGA\\.[^.]+\\.[^.]+).*", "\\1", ecotypes$TCGA_ID)
+ecotypes <- ecotypes[ecotypes$sample_id %in% meta$Sample.Name,]
 ecotypes <- ecotypes[ecotypes$Tissue == "Tumor", ]
-rownames(ecotypes) <- ecotypes$TCGA_ID
+rownames(ecotypes) <- ecotypes$sample_id
+ecotypes <- ecotypes[!rownames(ecotypes) == dup,]
+
+# load in cibersort
+cibersort <- read.table("data/rawdata/tcga/TCGA.Kallisto.fullIDs.cibersort.relative.tsv", header = TRUE)
+cibersort <- cibersort[cibersort$SampleID %in% ecotypes$TCGA_ID,]
+cibersort$sample_id <- sub("^(TCGA\\.[^.]+\\.[^.]+).*", "\\1", cibersort$SampleID)
 
 # get signature scores from NMF
 mat <- get_arche_tcga()
 mat_order <- mat$variable
 mat$variable <- meta$Sample.Name[match(mat$variable, meta$ATAC.Seq.File.Name)]
-mat <- mat[mat$variable %in% ecotypes$TCGA_ID,]
+mat <- mat[mat$variable %in% ecotypes$sample_id,]
 
-# label dup
-dup <- "TCGA.A2.A0T4"
+###########################################################
+# CIBERSORT immune cell counts
+###########################################################
+
+cibersort$ARCHE <- mat$signature_assign[match(cibersort$sample_id, mat$variable)]
+
+# immune cell types to plot (relative fractions within the immune compartment)
+ciber_cells <- c(
+    "B.cells.naive"                = "Naive B cells",
+    "B.cells.memory"               = "Memory B cells",
+    "Plasma.cells"                 = "Plasma cells",
+    "T.cells.CD8"                  = "CD8 T cells",
+    "T.cells.CD4.naive"            = "CD4 naive",
+    "T.cells.CD4.memory.resting"   = "CD4 memory resting",
+    "T.cells.CD4.memory.activated" = "CD4 memory activated",
+    "T.cells.follicular.helper"    = "T follicular helper",
+    "T.cells.regulatory..Tregs."   = "Tregs",
+    "T.cells.gamma.delta"          = "Gamma delta T cells",
+    "NK.cells.resting"             = "NK resting",
+    "NK.cells.activated"           = "NK activated",
+    "Monocytes"                    = "Monocytes",
+    "Macrophages.M0"               = "M0 macrophages",
+    "Macrophages.M1"               = "M1 macrophages",
+    "Macrophages.M2"               = "M2 macrophages",
+    "Dendritic.cells.resting"      = "DC resting",
+    "Dendritic.cells.activated"    = "DC activated",
+    "Mast.cells.resting"           = "Mast resting",
+    "Mast.cells.activated"         = "Mast activated",
+    "Eosinophils"                  = "Eosinophils",
+    "Neutrophils"                  = "Neutrophils"
+)
+
+toPlot <- do.call(rbind, lapply(names(ciber_cells), function(cell) {
+    data.frame(sample_id = cibersort$sample_id, ARCHE = cibersort$ARCHE,
+               CellType = ciber_cells[[cell]], Fraction = cibersort[[cell]])
+}))
+toPlot$CellType <- factor(toPlot$CellType, levels = ciber_cells)
+
+# Kruskal-Wallis p-value per cell type
+# (NA if a cell type is 0 in every sample, e.g. CD4 naive)
+kw <- sapply(levels(toPlot$CellType), function(cell) {
+    sub_df <- toPlot[toPlot$CellType == cell,]
+    if (length(unique(sub_df$Fraction)) < 2) return(NA)
+    kruskal.test(Fraction ~ ARCHE, data = sub_df)$p.value
+})
+fdr <- p.adjust(kw, method = "BH")
+kw_labs <- data.frame(CellType = factor(names(kw), levels = ciber_cells),
+                      label = ifelse(is.na(kw), "all zero",
+                                     paste0("FDR = ", signif(fdr, 2))))
+
+# helper function to plot boxplots for a set of cell types
+plot_ciber <- function(cells, filename, ncol, width, height) {
+    sub_df <- toPlot[toPlot$CellType %in% cells,]
+    sub_df$CellType <- droplevels(sub_df$CellType)
+    sub_labs <- kw_labs[kw_labs$CellType %in% cells,]
+
+    p <- ggplot(sub_df, aes(x = ARCHE, y = Fraction, fill = ARCHE)) +
+        geom_boxplot(outlier.shape = NA, linewidth = 0.3) +
+        geom_jitter(width = 0.15, height = 0, size = 0.6, alpha = 0.7) +
+        geom_text(data = sub_labs, aes(x = -Inf, y = Inf, label = label),
+                  inherit.aes = FALSE, hjust = -0.1, vjust = 1.5, size = 2.5) +
+        facet_wrap(~ CellType, scales = "free_y", ncol = ncol) +
+        scale_fill_manual(values = ARCHE_pal, guide = "none") +
+        scale_y_continuous(expand = expansion(mult = c(0.05, 0.2))) +
+        labs(y = "CIBERSORT\nrelative fraction") +
+        theme_classic() +
+        theme(
+            axis.title.x = element_blank(),
+            axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5),
+            panel.grid.minor = element_blank(),
+            strip.background = element_blank(),
+            strip.text = element_text(face = "bold"),
+            axis.title.y = element_text(size = 10)
+        )
+    ggsave(paste0("data/results/figures/3.5-ARCHE5/cibersort/", filename), p, width = width, height = height)
+}
+
+# all 22 cell types
+plot_ciber(ciber_cells, "cibersort_boxplots_all.png", ncol = 6, width = 11, height = 6)
+
+# only cell types with FDR < 0.1
+sig_cells <- names(fdr)[!is.na(fdr) & fdr < 0.1]
+plot_ciber(sig_cells, "cibersort_boxplots_fdr0.1.png", ncol = length(sig_cells), width = 9, height = 2.2)
+
 
 ###########################################################
 # Label ecotypes and cell states
@@ -96,9 +188,13 @@ p <- ggplot(toPlot, aes(x = ARCHE, fill = Ecotype_assignment)) +
     theme(
         axis.title.x = element_blank(),
         axis.text.x = element_text(angle=90, hjust=1, vjust=0.5),
-        legend.key.size = unit(5, "mm")
+        legend.key.size = unit(4, "mm"),
+        legend.title = element_text(size = 10)
     )
-ggsave("data/results/figures/3.5-ARCHE5/ecotypes/ecotype_prop.png", p, width = 6, height = 3.5)
+ggsave("data/results/figures/3.5-ARCHE5/ecotypes/ecotype_prop.png", p, width = 5.5, height = 3)
+
+
+# - following plots are not used
 
 ###########################################################
 # Cell State assignment per assigned ARCHE
@@ -141,7 +237,7 @@ for (col in colnames(toPlot)[grep("State_assignment", colnames(toPlot))]) {
 corr_abundance <- function(arche) {
     subset_df <- mat[mat$ARCHE == arche,]
     subset_df <- subset_df[!subset_df$variable == subset_df$variable[duplicated(subset_df$variable)],]
-    ecs <- ecotypes[match(subset_df$variable, ecotypes$TCGA_ID),grep("abundance", colnames(ecotypes))]
+    ecs <- ecotypes[match(subset_df$variable, ecotypes$sample_id),grep("abundance", colnames(ecotypes))]
 
     res <- data.frame(Feature = colnames(ecs), Correlation = NA, pval = NA)
     for (col in colnames(ecs)) {
