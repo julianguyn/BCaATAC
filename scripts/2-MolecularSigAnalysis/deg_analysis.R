@@ -236,6 +236,102 @@ decorate_heatmap_body("Z-score", {
 
 dev.off()
 
+###########################################################
+# Format data for heatmap of downregulated genes
+###########################################################
+
+# assign each downregulated gene to ARCHE where it is most downregulated
+down <- do.call(rbind, lapply(names(degs), function(a) {
+  d <- degs[[a]][degs[[a]]$log2FoldChange < 0,]
+  data.frame(gene = d$X, ARCHE = a, lfc = d$log2FoldChange)
+}))
+down <- down[order(down$lfc),]
+down <- down[!duplicated(down$gene),]
+
+toPlot_down <- counts[down$gene,]
+gene_group_down <- factor(down$ARCHE, levels = names(ARCHE_pal))
+
+# order samples by ARCHE (meta already sorted above)
+toPlot_down <- toPlot_down[, match(meta$Sample.Name, colnames(toPlot_down))]
+
+# log2 and z-score each gene across samples
+toPlot_down <- t(scale(t(log2(toPlot_down + 1))))
+
+# order genes by ARCHE group
+gene_order_down <- unlist(lapply(levels(gene_group_down), function(a) {
+  idx <- which(gene_group_down == a)
+  if (length(idx) < 2) return(idx)
+  idx[hclust(dist(toPlot_down[idx,]))$order]
+}))
+toPlot_down <- toPlot_down[gene_order_down,]
+gene_group_down <- gene_group_down[gene_order_down]
+
+###########################################################
+# Make heatmap of downregulated genes
+###########################################################
+
+# genes to label on heatmap
+shortlist_down <- list(
+  # loss of squamous/basal keratinisation, hypoxia/invasion, inflammation, neural TFs
+  ARCHE1 = c("CA9", "S100A8", "SOX11", "PRAME"),
+  # loss of luminal/apocrine (AR) and steroid metabolism programme
+  ARCHE2 = c("PIP", "ABCC11", "SCGB2A2", "CYP4Z1", "ANKRD30B", "CLEC3A"),
+  # loss of neuronal, basal/myoepithelial, PGR and adipose/stromal genes
+  ARCHE3 = c("SOX10", "KRT5", "PGR", "ADIPOQ", "LEP"),
+  # loss of luminal progenitor/secretory, antimicrobial and basal-like markers
+  ARCHE4 = c("S100A7", "LTF", "SLPI", "FABP7", "VGLL1", "GABRP"),
+  # loss of ER targets, neuroendocrine and ciliated genes
+  ARCHE5 = c("TFF1", "CRISP3", "MSMB", "DLK1", "FOXJ1", "CDC20B"),
+  # loss of squamous, cancer-testis and IFN/immune genes
+  ARCHE6 = c("HORMAD1", "A2ML1", "IDO1", "LAMP3")
+)
+label_idx_down <- which(rownames(toPlot_down) %in% unlist(shortlist_down))
+
+row_ha_down <- rowAnnotation(
+  'Genes' = anno_mark(
+    at = label_idx_down,
+    labels = rownames(toPlot_down)[label_idx_down],
+    side = "left",
+    labels_gp = gpar(fontsize = 9),
+    link_width = unit(3, "mm"),
+    link_gp = gpar(lwd = 0.75)
+  ),
+  'Gene ARCHE' = gene_group_down,
+  col = list('Gene ARCHE' = ARCHE_pal),
+  simple_anno_size = unit(3, "mm"),
+  show_annotation_name = FALSE,
+  show_legend = FALSE
+)
+
+ht_down <- Heatmap(
+  toPlot_down,
+  name = "Z-score",
+  col = col_fun,
+  cluster_rows = FALSE,
+  cluster_columns = FALSE,
+  show_row_names = FALSE,
+  show_column_names = FALSE,
+  top_annotation = ha,
+  left_annotation = row_ha_down
+)
+
+png("data/results/figures/2-MolecularSigAnalysis/deg/ARCHE_sig_genes_down_heatmap.png", width = 5, height = 7, res = 600, units = "in")
+draw(ht_down, merge_legend = TRUE)
+
+# diagonal boxes
+row_ends_down <- cumsum(table(gene_group_down)) / nrow(toPlot_down)
+decorate_heatmap_body("Z-score", {
+  for (i in seq_along(row_ends_down)) {
+    x0 <- c(0, col_ends)[i]; y0 <- c(0, row_ends_down)[i]
+    grid.rect(
+      x = x0, y = 1 - y0, width = col_ends[i] - x0, height = row_ends_down[i] - y0,
+      just = c("left", "top"), gp = gpar(fill = NA, col = "white", lwd = 1.5)
+    )
+  }
+})
+
+dev.off()
+
 
 ###########################################################
 # Volcano plots of downregulation-driven ARCHEs
@@ -254,91 +350,3 @@ for (a in names(volcano_genes)) {
   deg <- read.csv(paste0(dir, "ARCHE_", a, "_vs_Other.csv"))
   plot_volcano_down(deg, a, volcano_genes[[a]])
 }
-
-
-### - old code
-
-###########################################################
-# Volcano plots
-###########################################################
-
-plot_volcano(a1, "ARCHE1")
-plot_volcano(a2, "ARCHE2")
-plot_volcano(a3, "ARCHE3")
-plot_volcano(a4, "ARCHE4")
-plot_volcano(a5, "ARCHE5")
-plot_volcano(a6, "ARCHE6")
-
-plot_volcano(sb, "Basal")
-plot_volcano(sh, "Her2")
-plot_volcano(sla, "LumA")
-plot_volcano(slb, "LumB")
-#plot_volcano(sn, "Normal") # only 4 sig genes, too small sample size
-
-###########################################################
-# Volcano of ARCHE5 TFs
-###########################################################
-
-tfs <- c("SPIB", "IRF3", "IRF8", "SPI1")
-a2$Label <- ifelse(rownames(a2) %in% tfs, "Immune TF", "Other")
-a2$Gene <- rownames(a2)
-
-p <- ggplot(a2, aes(x = log2FoldChange, y = -log(padj))) +
-  geom_point(color = "gray") +
-  geom_hline(yintercept = -log(0.05), linetype = "dashed", color = "#989898") +
-  geom_vline(xintercept = c(-1, 1), linetype = "dashed", color = "#989898") +
-  geom_point(data = a2[a2$Label == "Immune TF", ], 
-             aes(x = log2FoldChange, y = -log(padj)), color = "red") +
-  geom_text_repel(data = a2[a2$Label == "Immune TF", ],
-                   aes(x = log2FoldChange, y = -log(padj), label = Gene),
-                   color = "black", size = 3, max.overlaps = Inf) +
-  theme_bw()
-
-ggsave("data/results/figures/2-MolecularSigAnalysis/deg/ARCHE2_TF.png", p, width = 4.5, height = 4)
-
-###########################################################
-# Plot MYC volcano plots
-###########################################################
-
-plot_volcano_MYC(a2, "ARCHE2")
-plot_volcano_MYC(a5, "ARCHE5")
-plot_volcano_MYC(sb, "Basal")
-
-###########################################################
-# MYC expression analysis across all tumours
-###########################################################
-
-myc <- as.data.frame(counts[rownames(counts) == "MYC",]) 
-myc$Signature <- meta$Signature[match(rownames(myc), meta$Sample.Name)]
-myc$Subtype <- meta$Subtype[match(rownames(myc), meta$Sample.Name)]
-myc$Sample.Name <- rownames(myc)
-colnames(myc)[1] <- "MYC"
-
-# plot MYC expression
-plot_MYCexp(myc, "Signature", "all")
-plot_MYCexp(myc, "Subtype", "all")
-
-###########################################################
-# ARCHE 2 vs ARCHE 5 MYC expression
-###########################################################
-
-# myc expression 
-myc <- myc[which(myc$Subtype == "Basal" & myc$Signature != "ARCHE3"),]
-plot_MYCexp(myc, "Signature", "basal")
-
-# DEG
-myc_counts <- counts[,match(rownames(myc), colnames(counts))]
-a25 <- run_DEG(myc_counts, myc, arche = "ARCHE2")
-plot_volcano(a25, "Basal ARCHE2")
-plot_volcano_MYC(a25, "Basal ARCHE2")
-
-###########################################################
-# Label DMR genes in DEG volcano plots
-###########################################################
-
-# load in genes from DMRs (ARCHE2 and 3)
-load("data/results/data/2-MolecularSigAnalysis/DMR_genes.RData")
-
-plot_volcano_select_genes(a2, arche2_genes, "ARCHE2", subset = TRUE)
-plot_volcano_select_genes(a2, overlap, "MYC_ARCHE2")
-plot_volcano_select_genes(a3, arche3_genes, "ARCHE3", subset = TRUE)
