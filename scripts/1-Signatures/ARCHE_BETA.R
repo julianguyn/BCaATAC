@@ -10,6 +10,93 @@ suppressPackageStartupMessages({
 source("utils/palettes.R")
 
 ###########################################################
+# Load BETA CDF data
+###########################################################
+
+dir <- "data/results/data/1-Signatures/BETA/"
+
+read_BETA_ranks <- function(arche) {
+    lines <- readLines(paste0(dir, arche, "_function_prediction.R"), warn = FALSE)
+    vecs <- grep("^d <- as.numeric\\(c\\(", lines, value = TRUE)
+    vecs <- lapply(vecs, function(l) {
+        as.numeric(strsplit(sub("^d <- as.numeric\\(c\\((.*)\\)\\)\\s*$", "\\1", l), ",")[[1]])
+    })
+    names(vecs) <- c("Background", "Upregulated", "Downregulated")
+    vecs <- lapply(vecs, function(v) v[!is.na(v)])
+
+    # one-sided KS test vs background (copy from BETA)
+    pvals <- sapply(c("Upregulated", "Downregulated"), function(g) {
+        suppressWarnings(ks.test(vecs[[g]], vecs$Background, alternative = "greater")$p.value)
+    })
+
+    df <- do.call(rbind, lapply(names(vecs), function(g) {
+        data.frame(ARCHE = arche, group = g, rank = vecs[[g]])
+    }))
+    list(df = df, pvals = pvals)
+}
+
+arches <- paste0("ARCHE", 1:6)
+beta_cdf <- lapply(arches, read_BETA_ranks)
+names(beta_cdf) <- arches
+
+###########################################################
+# Plot CDFs
+###########################################################
+
+cdf_pal <- c(
+    "Upregulated" = "#9CC6C0",
+    "Downregulated" = "#50466B",
+    "Background" = "black"
+)
+
+plot_BETA_cdf <- function(arche) {
+    df <- beta_cdf[[arche]]$df
+    pvals <- beta_cdf[[arche]]$pvals
+    df$group <- factor(df$group, levels = names(cdf_pal))
+
+    # legend labels with KS p-values (ks.test returns 0 below machine precision)
+    fmt_p <- function(p) ifelse(p < 2.2e-16, "p < 2.2e-16", paste0("p = ", format(p, digits = 3)))
+    labs_pal <- c(
+        "Upregulated" = paste0("Up (", fmt_p(pvals["Upregulated"]), ")"),
+        "Downregulated" = paste0("Down (", fmt_p(pvals["Downregulated"]), ")"),
+        "Background" = "Background"
+    )
+
+    ggplot(df, aes(x = rank, color = group, linetype = group)) +
+        stat_ecdf(aes(y = after_stat(ecdf) * 100), linewidth = 0.6, pad = FALSE) +
+        scale_color_manual(values = cdf_pal, labels = labs_pal) +
+        scale_linetype_manual(
+            values = c("Upregulated" = "solid", "Downregulated" = "solid", "Background" = "dashed"),
+            labels = labs_pal
+        ) +
+        scale_y_continuous(limits = c(0, 100), expand = c(0, 0)) +
+        theme_classic() +
+        theme(
+            plot.title = element_text(hjust = 0.5, size = 11),
+            axis.title = element_text(size = 9),
+            legend.position = "inside",
+            legend.position.inside = c(0.02, 0.98),
+            legend.justification = c(0, 1),
+            legend.text = element_text(size = 7),
+            legend.key.size = unit(3, "mm"),
+            legend.background = element_blank()
+        ) +
+        labs(
+            x = "Rank by Regulatory Potential Score",
+            y = "Cumulative Fraction\nof Genes (%)",
+            title = arche,
+            color = NULL, linetype = NULL
+        )
+}
+
+cdf_plots <- lapply(arches, plot_BETA_cdf)
+p <- wrap_plots(cdf_plots, ncol = 2)
+ggsave("data/results/figures/1-Signatures/BETA/CDF.png", p, width = 6, height = 7)
+
+
+# - old code
+
+###########################################################
 # Load in uptargets
 ###########################################################
 

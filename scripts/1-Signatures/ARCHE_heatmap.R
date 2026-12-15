@@ -56,9 +56,6 @@ pam50_scores <- as.data.frame(pam50$subtype.proba)
 pam50_scores$assigned <- as.character(pam50$subtype)
 rownames(pam50_scores) <- gsub("\\.", "-", rownames(pam50_scores))
 
-# load in TE zscores
-tes <- read.table("data/rawdata/TCGA_TEs/tcga_TE.Zscore.txt")
-
 # load in lehmann classification
 # from https://pmc.ncbi.nlm.nih.gov/articles/PMC4911051/#_ad93_
 lm <- read_excel("data/rawdata/tcga/pone.0157368.s008.xlsx", sheet = 2, skip = 1, col_names = TRUE)[,1:7] |> as.data.frame()
@@ -332,10 +329,14 @@ ht5 <- Heatmap(
     cluster_columns = FALSE,
     name = "Mutation\nStatus",
     column_split = assigned_ARCHE,
-    col = c("0" = "#F1F1F1", "1" = random_blue),
+    col = c("1" = random_blue, "0" = "#F1F1F1"),
+    heatmap_legend_param = list(
+        at = c("1", "0"),
+        labels = c("Mut", "WT")
+    ),
     row_names_gp = gpar(fontsize = 8, fontface = "italic"),
     row_names_side = "left",
-    column_names_gp = gpar(fontsize = 8),
+    column_names_gp = gpar(fontsize = 7.5),
     row_title = "Mutations",
     row_title_side = "left",
     row_title_rot = 90,
@@ -344,49 +345,12 @@ ht5 <- Heatmap(
 )
 
 ###########################################################
-# TEs heatmap
-###########################################################
-
-tes <- tes[,match(colnames(toPlot), colnames(tes))] |> as.matrix()
-tes <- tes[1,,drop=FALSE] # both the same
-rownames(tes) <- "All hg38"
-
-cols <- rev(brewer.pal(9, "PuOr"))
-col_fun <- colorRamp2(
-    seq(max(tes),
-        min(tes),
-        length.out = 9),
-    cols
-)
-
-
-ht6 <- Heatmap(
-    tes,
-    cluster_rows = FALSE,
-    cluster_columns = FALSE,
-    name = "Chromvar\nZScore",
-    column_split = assigned_ARCHE,
-    col = col_fun,
-    row_names_gp = gpar(fontsize = 8),
-    row_names_side = "left",
-    column_names_gp = gpar(fontsize = 8),
-    row_title = "TEs",
-    row_title_side = "left",
-    row_title_rot = 90,
-    row_title_gp = gpar(fontsize = 8),
-    column_title = "Tumour Samples",
-    column_title_side = "bottom",
-    column_title_gp = gpar(fontsize = 10),
-    border = border_col
-)
-
-###########################################################
 # Compiled heatmap
 ###########################################################
 
 filename <- "data/results/figures/1-Signatures/figure1_heatmap.png"
-png(filename, width = 11, height = 7.5, res = 600, units = "in")
-ht1 %v% ht2 %v% ht3 %v% ht4 %v% ht5 %v% ht6
+png(filename, width = 10.7, height = 7, res = 600, units = "in")
+ht1 %v% ht2 %v% ht3 %v% ht4 %v% ht5
 dev.off()
 
 ###########################################################
