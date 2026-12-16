@@ -111,11 +111,11 @@ toPlot$Label <- ifelse(toPlot$value > 50, sub("TCGA-", "", as.character(toPlot$C
 toPlot$Label <- factor(toPlot$Label, levels = names(cancer_type_pal))
 toPlot$Label <- droplevels(toPlot$Label)
 
-p <- ggplot(toPlot, aes(x = ARCHE, y = value, color = Label, shape = BCa)) +
+p <- ggplot() +
     geom_hline(yintercept = 50, linetype = "dashed", color = "gray") +
-    geom_jitter(size = 3, alpha = 0.8) +
+    geom_jitter(data = toPlot[toPlot$BCa == "BRCA",], aes(x = ARCHE, y = value, color = Label), shape = 19, size = 3, alpha = 0.4) +
+    geom_jitter(data = toPlot[toPlot$BCa == "Other",], aes(x = ARCHE, y = value, color = Label), shape = 4, size = 3) +
     scale_color_manual("TCGA Cohort", values = cancer_type_pal) +
-    scale_shape_manual(values = c(4, 19)) +
     theme_bw() +
     theme(
         legend.key.size = unit(0.5, "cm"),
@@ -126,4 +126,4 @@ p <- ggplot(toPlot, aes(x = ARCHE, y = value, color = Label, shape = BCa)) +
     labs(y = "Chromvar Zscores")
 
 filename <- "data/results/figures/1-Signatures/pancancer/pancancer_jitter.png"
-ggsave(filename, p, width = 11, height = 4)
+ggsave(filename, p, width = 8, height = 4)
