@@ -10,13 +10,13 @@ ARCHE_pal <- c(
 )
 
 PSet_pal <- c(
-    "UBR1" = "#1C627A", 
-    "UBR2" = "#729B79", 
+    "UBR1" = "#567995", 
+    "UBR2" = "#738BCE", 
     "GRAY" = "#BEB2C8", 
     "gCSI" = "#D6CA98", 
     "GDSC2" = "#414073", 
-    "CCLE" = "#F37748", 
-    "CTRP" = "#A53860"
+    "CCLE" = "#BF9E95", 
+    "CTRP" = "#785964"
 )
 
 subtype_pal <- c(

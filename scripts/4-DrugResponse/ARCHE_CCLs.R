@@ -93,7 +93,7 @@ pc_normzs_cells <- arche_pc(normzs_cells, "normzscr")
 pc_zscore_cells_sumdev <- arche_pc(zscore_cells_sumdev, "zscore_sumdev")
 pc_normzs_cells_sumdev <- arche_pc(normzs_cells_sumdev, "normzscr_sumdev")
 
-# save results
+# save results (last run Dec16, 2026)
 save(pc_zscore_cells, pc_normzs_cells, pc_zscore_cells_sumdev, pc_normzs_cells_sumdev,
      file = "data/results/data/4-DrugResponse/CCLs/ARCHE_CCLs_associations.RData")
 
@@ -170,6 +170,7 @@ get_classB <- function(PC_res, label) {
 
     # plot Class B biomarker associations as heatmap
     plot_ClassB_heatmap(toPlot, label)
+    plot_ClassB_dotplot(toPlot, label)
 
     return(unique(toPlot$pairs))
 
@@ -181,6 +182,30 @@ normzs_cells_pairs <- get_classB(pc_normzs_cells, "normzscr")
 zscore_cells_sumdev_pairs <- get_classB(pc_zscore_cells_sumdev, "zscore_sumdev")
 normzs_cells_sumdev_pairs <- get_classB(pc_normzs_cells_sumdev, "normzscr_sumdev")
 
+
+###########################################################
+# Plot individual associations of interest
+###########################################################
+
+# helper function to plot associations of interest
+plot_indiv <- function(arche, drug, scores) {
+    toPlot <- get_all_drug_sen(paste0(arche, "_", drug), scores, "ARCHE", c_meta)
+
+    p <- ggplot(toPlot, aes(x = Score, y = AAC, fill = PSet)) +
+        geom_smooth(method = "lm", color = "black", show.legend = FALSE) +
+        geom_point(shape = 21, size = 2.5) +
+        scale_fill_manual("Dataset", values = PSet_pal) +
+        theme_bw() +
+        theme(
+            legend.key.size = unit(5, "mm")
+        ) +
+        labs(x = paste(arche, "Score"), y = paste(drug, "Response (AAC)"))
+    filename <- paste0("data/results/figures/4-DrugResponse/ClassB/indiv_", arche, "_", drug, ".png")
+    ggsave(filename, p, width = 4.5, height = 3)
+}
+
+plot_indiv("ARCHE4", "Docetaxel", normzs_cells_sumdev)
+plot_indiv("ARCHE6", "Docetaxel", normzs_cells_sumdev)
 
 ###########################################################
 # ARCHE2 vs ARCHE5

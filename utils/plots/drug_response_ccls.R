@@ -255,6 +255,84 @@ plot_ClassB_heatmap <- function(toPlot, label) {
     
 }
 
+#' Plot Class B associations as dot plot
+#'
+#' Annotated by ARCHE and BCa relevant drug
+#' 
+plot_ClassB_dotplot <- function(toPlot, label) {
+
+    # format plot
+    toPlot <- toPlot[order(toPlot$pairs),]
+    toPlot$pset <- factor(toPlot$pset, levels = names(PSet_pal))
+    
+    # gaps
+    split <- table(sub("_.*", "", unique(toPlot$pairs))) |> as.numeric()
+    ct <- 1
+    idx <- c()
+    for (num in split) {
+        idx <- c(idx, ct:(ct + num - 1))
+        ct <- ct + num + 1
+    }
+    idx <- data.frame(pair = unique(toPlot$pairs), idx = idx)
+    toPlot$split <- idx$idx[match(toPlot$pairs, idx$pair)]
+    toPlot$split <- factor(toPlot$split, levels = c(max(toPlot$split):1))
+    ylabs <- setNames(toPlot$drug, toPlot$split)
+
+    # ARCHE annotation
+    p1 <- ggplot(toPlot, aes(x = 1, y = split, fill = signature)) + 
+        geom_tile(color = NA) +
+        scale_y_discrete(labels = ylabs, drop = FALSE) +
+        theme_void() + 
+        theme(
+            legend.key.size = unit(0.3, "cm")
+        ) +
+        scale_fill_manual("ARCHE", values = ARCHE_pal)
+
+    # BCa drug annotation
+    p2 <- ggplot(toPlot, aes(x = 1, y = split, fill = ifelse(drug %in% bca_drugs, "A", "B"))) + 
+        geom_tile(color = "gray") +
+        scale_y_discrete(labels = ylabs, drop = FALSE) +
+        theme_void() + 
+        theme(
+            legend.key.size = unit(0.3, "cm")
+        ) +
+        scale_fill_manual("BCa Drug", values = c("#3E517A", "white"), labels = c("Approved", "Investigational"))
+
+    # Dot plot
+    toPlot$pairs <- factor(toPlot$pairs, levels = rev(unique(toPlot$pairs)))
+    p3 <- ggplot() +
+        geom_point(data = toPlot[toPlot$meta == FALSE,], aes(x = estimate, y = pairs, size = -log(FDR), color = pset), alpha = 0.7) +
+        geom_point(data = toPlot[toPlot$meta == TRUE,], aes(x = estimate, y = pairs), fill = "#981A39", shape = 24, color = "white", size = 2.25, stroke = 0.75) +
+        geom_point(data = toPlot[toPlot$meta == TRUE,], aes(x = estimate, y = pairs), shape = 2, color = "black", size = 3) +
+        # dummy for legend - adds NA row, run once to get legend and then comment out
+        #geom_point(data = data.frame(x = c(NA, NA), y = c(NA, NA), Data = c("PCC", "Meta TE")), aes(x = x, y = y, shape = Data), size = 3) +
+        #scale_shape_manual(name = "Data Type", values = c("PCC" = 19, "Meta TE" = 17)) +
+        facet_grid(signature ~ ., scales = "free_y", space = "free_y") +
+        geom_vline(xintercept = 0) +
+        scale_y_discrete(labels = function(pairs) sub(".*_", "", pairs)) +
+        scale_color_manual("Dataset", values = PSet_pal) +
+        guides(
+            color = guide_legend(override.aes = list(size = 3, alpha = 0.9))
+        ) +
+        theme_bw() +
+        theme(
+            axis.ticks = element_line(color = "gray", linewidth = 0.3),
+            axis.ticks.length = unit(2, "pt"),
+            axis.title.y = element_blank(),
+            legend.key.size = unit(0.3, "cm"),
+            strip.background = element_blank(),
+            strip.text = element_blank()
+        ) +
+        labs(x = "Pearson Correlation Coefficient / Meta TE")
+
+    filename <- paste0("data/results/figures/4-DrugResponse/ClassB/dotplot_", label, ".png")
+    p <- p1 + p2 + p3 + 
+        plot_layout(widths = c(1,1, 12), guides = "collect") &
+        theme(legend.position = "right",
+                legend.box = "vertical")
+    ggsave(filename, p, width = 4.5, height = 9)
+}
+
 #' Correlation plots of ARCHE and IC50
 #' 
 #' Helper function
