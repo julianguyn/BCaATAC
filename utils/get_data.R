@@ -1,3 +1,10 @@
+#' Get the TCGA-BRCA sample with two replicates
+#' 
+get_tcga_rep <- function() {
+
+    return(c("TCGA-A2-A0T4", "TCGA.A2.A0T4"))
+}
+
 #' Get unique 49 BCa cell lines for analysis
 #'
 #' For duplicated cell lines, keep only those from Nergiz

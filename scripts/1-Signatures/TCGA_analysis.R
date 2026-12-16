@@ -10,6 +10,7 @@ suppressPackageStartupMessages({
 })
 
 source("utils/palettes.R")
+source("utils/get_data.R")
 
 set.seed(123)
 
@@ -28,6 +29,7 @@ comp_pal <- switch(ref, Subtype = ARCHE_pal, ARCHE = subtype_pal)
 # load in metadata
 meta <- read.csv("data/rawdata/TCGA/TCGA_sourcefiles.csv")
 meta$Sample.Name <- gsub("\\.", "-", meta$Sample.Name)
+meta <- meta[!meta$Sample.Name %in% get_tcga_rep(),]
 
 # read in tcga clinical data
 pheno <- read.table("data/rawdata/tcga/Human__TCGA_BRCA__MS__Clinical__Clinical__01_28_2016__BI__Clinical__Firehose.tsi", header = TRUE, row.names = 1)
@@ -93,7 +95,7 @@ plot_boxplot <- function(column_name, axis_name, filename) {
 
     p <- ggplot(meta, aes(x = .data[[ref]], y = .data[[column_name]], fill = .data[[ref]])) +
         geom_boxplot(outlier.shape = NA) +
-        geom_jitter(width = 0.1, alpha = 0.6) +
+        geom_jitter(width = 0.1, alpha = 0.6, size = 1) +
         scale_fill_manual(values = main_pal) +
         theme_classic() +
         theme(
@@ -120,7 +122,7 @@ tmb$ARCHE <- factor(tmb$ARCHE, levels = names(ARCHE_pal))
 
 p3 <- ggplot(tmb, aes(y = .data[[ref]], x = total_perMB_log, fill = .data[[ref]])) +
         geom_boxplot(outlier.shape = NA) +
-        geom_jitter(height = 0.1, alpha = 0.6) +
+        geom_jitter(height = 0.1, alpha = 0.6, size = 1) +
         scale_fill_manual(values = main_pal) +
         scale_x_continuous(limits = c(-0.85, 1), breaks = seq(-0.8, 0.8, by = 0.4)) +
         theme_classic() +
