@@ -6,6 +6,9 @@ suppressPackageStartupMessages({
   library(ggrepel)
   library(ComplexHeatmap)
   library(circlize)
+  library(clusterProfiler)
+  library(msigdbr)
+  library(fgsea)
 })
 
 source("utils/plots/deg_analysis.R")
@@ -18,6 +21,7 @@ source("utils/palettes.R")
 
 # load in counts matrix
 counts <- get_tcga_rna()
+counts <- counts[,!colnames(counts) %in% get_tcga_rep()]
 
 # save samples w rna data (for heatmap)
 have_rna <- gsub("\\.", "-", colnames(counts))
@@ -182,8 +186,8 @@ ha <- HeatmapAnnotation(
 # genes to label on heatmap
 shortlist <- list(
   ARCHE1 = c("NPY1R", "RERG", "CITED1"),
-  ARCHE2 = c("FOXC1", "ELF5", "VGLL1", "SOX10", "KRT5", "KRT17", "CRYAB", "ACTR3B"),
-  ARCHE3 = c("ERBB2", "C17orf37", "GSDMB", "PPP1R1B", "S100A8", "DMBT1"),
+  ARCHE2 = c("FOXC1", "NOTCH1", "WNT6", "ELF5", "VGLL1", "SOX10", "KRT5", "ACTR3B"),
+  ARCHE3 = c("ERBB2", "C17orf37", "HSD3B2", "AKR1D1", "PRKAG3", "ENPP3", "ACADL"),
   ARCHE4 = c("IGF1R", "TRH"),
   ARCHE5 = c("SPIB", "CD274", "LAG3", "IDO1", "GZMB", "IFNG", "CXCL10", "VCAM1"),
   ARCHE6 = c("FOXJ1", "CDC20B", "IGFALS", "CXCL14")
@@ -272,18 +276,12 @@ gene_group_down <- gene_group_down[gene_order_down]
 
 # genes to label on heatmap
 shortlist_down <- list(
-  # loss of squamous/basal keratinisation, hypoxia/invasion, inflammation, neural TFs
-  ARCHE1 = c("CA9", "S100A8", "SOX11", "PRAME"),
-  # loss of luminal/apocrine (AR) and steroid metabolism programme
-  ARCHE2 = c("PIP", "ABCC11", "SCGB2A2", "CYP4Z1", "ANKRD30B", "CLEC3A"),
-  # loss of neuronal, basal/myoepithelial, PGR and adipose/stromal genes
-  ARCHE3 = c("SOX10", "KRT5", "PGR", "ADIPOQ", "LEP"),
-  # loss of luminal progenitor/secretory, antimicrobial and basal-like markers
-  ARCHE4 = c("S100A7", "LTF", "SLPI", "FABP7", "VGLL1", "GABRP"),
-  # loss of ER targets, neuroendocrine and ciliated genes
-  ARCHE5 = c("TFF1", "CRISP3", "MSMB", "DLK1", "FOXJ1", "CDC20B"),
-  # loss of squamous, cancer-testis and IFN/immune genes
-  ARCHE6 = c("HORMAD1", "A2ML1", "IDO1", "LAMP3")
+  ARCHE1 = c("CA9", "S100A8"),
+  ARCHE2 = c("ESR1", "FOXA1", "GATA3", "PGR", "AR", "TFF1", "MSMB"),
+  ARCHE3 = c("SOX10", "KRT5", "PMAIP1", "BCL2"),
+  ARCHE4 = c("CXCL1", "CCL20", "LTF", "SLPI", "ELF5", "PPARGC1A"),
+  ARCHE5 = c("CRISP3", "DLK1"),
+  ARCHE6 = c("PSAT1")
 )
 label_idx_down <- which(rownames(toPlot_down) %in% unlist(shortlist_down))
 
@@ -332,21 +330,99 @@ decorate_heatmap_body("Z-score", {
 
 dev.off()
 
-
 ###########################################################
-# Volcano plots of downregulation-driven ARCHEs
+# GSEA per ARCHE (ranked by DESeq2 Wald statistic)
 ###########################################################
 
-# ARCHE4: loss of luminal progenitor/secretory programme
-# ARCHE2: loss of luminal programme
-volcano_genes <- list(
-  ARCHE4 = c("ELF5", "PROM1", "SLPI", "PPARGC1A", "CLCA2", "PLA2G2A", "SAA1", "LTF", "KRT17", "TRIM29", "IGF1R", "TRH"),
-  ARCHE2 = c("FOXA1", "AR", "INPP4B", "XBP1", "SPDEF", "AGR2", "ERBB4", "TFF3", "MLPH", "FOXC1", "SOX10"),
-  # IO biomarkers to evaluate in ARCHE5
-  ARCHE5 = c("PDCD1", "CD274", "PDCD1LG2", "CTLA4", "HAVCR2", "LAG3", "TIGIT")
+# gene sets (MSigDB): Hallmark, Reactome, GO biological process
+gene_sets <- list(
+  Hallmark = msigdbr(species = "Homo sapiens", collection = "H"),
+  Reactome = msigdbr(species = "Homo sapiens", collection = "C2", subcollection = "CP:REACTOME"),
+  GOBP     = msigdbr(species = "Homo sapiens", collection = "C5", subcollection = "GO:BP")
+)
+gene_sets <- lapply(gene_sets, function(gs) unique(gs[, c("gs_name", "gene_symbol")]))
+
+
+# gene set lists for fgsea (Hallmark + Reactome)
+gsea_sets <- lapply(gene_sets[c("Hallmark", "Reactome")], function(gs) split(gs$gene_symbol, gs$gs_name))
+
+gsea_res <- do.call(rbind, lapply(paste0("ARCHE", 1:6), function(a) {
+  deg <- read.csv(paste0(dir, "ARCHE_", a, "_vs_Other.csv"))
+  deg <- deg[!is.na(deg$stat), ]
+  ranks <- setNames(deg$stat, deg$X)
+  ranks <- sort(ranks[!duplicated(names(ranks))], decreasing = TRUE)
+
+  do.call(rbind, lapply(names(gsea_sets), function(db) {
+    set.seed(101)
+    res <- fgsea(pathways = gsea_sets[[db]], stats = ranks, minSize = 15, maxSize = 500)
+    res$leadingEdge <- sapply(res$leadingEdge, paste, collapse = ";")
+    res$database <- db
+    res$ARCHE <- a
+    as.data.frame(res)
+  }))
+}))
+
+write.csv(
+  gsea_res[gsea_res$padj < 0.05, ],
+  file = "data/results/data/2-MolecularSigAnalysis/DEG/ARCHE_DEG_GSEA.csv",
+  row.names = FALSE
 )
 
-for (a in names(volcano_genes)) {
-  deg <- read.csv(paste0(dir, "ARCHE_", a, "_vs_Other.csv"))
-  plot_volcano_down(deg, a, volcano_genes[[a]])
+###########################################################
+# Plot GSEA results
+###########################################################
+
+plot_gsea <- function(res, db, terms = NULL, n_top = 5, filename, width = 6, height = 7) {
+
+  res <- res[res$database == db, ]
+  if (is.null(terms)) {
+    sig <- res[res$padj < 0.05, ]
+    terms <- unique(unlist(lapply(split(sig, sig$ARCHE), function(d) {
+      head(d$pathway[order(-abs(d$NES))], n_top)
+    })))
+  }
+
+  toPlot <- res[res$pathway %in% terms, ]
+  toPlot$term <- gsub("_", " ", sub("^(HALLMARK|REACTOME)_", "", toPlot$pathway))
+  toPlot$ARCHE <- factor(toPlot$ARCHE, levels = paste0("ARCHE", 1:6))
+  toPlot$sig <- toPlot$padj < 0.05
+
+  # cluster terms by NES profile across ARCHEs
+  nes_mat <- reshape(toPlot[, c("term", "ARCHE", "NES")], idvar = "term", timevar = "ARCHE", direction = "wide")
+  rownames(nes_mat) <- nes_mat$term
+  nes_mat <- as.matrix(nes_mat[, -1]); nes_mat[is.na(nes_mat)] <- 0
+  toPlot$term <- factor(toPlot$term, levels = rownames(nes_mat)[hclust(dist(nes_mat))$order])
+
+  lim <- max(abs(toPlot$NES))
+
+  p <- ggplot(toPlot, aes(x = ARCHE, y = term)) +
+    geom_point(data = subset(toPlot, sig), aes(size = -log10(padj), fill = NES),
+               shape = 21, color = "black", stroke = 0.3) +
+    # non-significant terms as small dots
+    geom_point(data = subset(toPlot, !sig), aes(fill = NES),
+               shape = 21, color = "grey60", stroke = 0.2, size = 1, alpha = 0.6) +
+    scale_x_discrete(drop = FALSE) +
+    scale_fill_gradient2(low = "#30244E", mid = "white", high = "#985E5E", midpoint = 0, limits = c(-lim, lim)) +
+    scale_size_continuous(range = c(1.5, 5)) +
+    theme_bw() +
+    theme(
+      axis.text.x = element_text(angle = 45, hjust = 1, size = 8),
+      axis.text.y = element_text(size = 7),
+      panel.grid = element_line(linewidth = 0.2),
+      legend.title = element_text(size = 8),
+      legend.text = element_text(size = 7)
+    ) +
+    labs(x = NULL, y = NULL, fill = "NES", size = "-log10(FDR)")
+
+  ggsave(filename, p, width = width, height = height)
+  invisible(p)
 }
+
+# all Hallmarks significant in at least one ARCHE
+hallmark_terms <- unique(gsea_res$pathway[gsea_res$database == "Hallmark" & gsea_res$padj < 0.05])
+plot_gsea(gsea_res, "Hallmark", terms = hallmark_terms,
+          filename = "data/results/figures/2-MolecularSigAnalysis/deg/ARCHE_DEG_GSEA_hallmark.png",
+          width = 6, height = 8)
+plot_gsea(gsea_res, "Reactome", n_top = 5,
+          filename = "data/results/figures/2-MolecularSigAnalysis/deg/ARCHE_DEG_GSEA_reactome.png",
+          width = 8, height = 8)
