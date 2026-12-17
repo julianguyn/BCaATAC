@@ -33,6 +33,7 @@ source("utils/anno/sbs_categories.R")
 
 # read in meta data file
 meta <- read.csv("metadata/TCGA_mutation_meta.csv")
+meta <- meta[!meta$Sample.Name %in% get_tcga_rep(),]
 
 # load in matrix file from NMF
 mat <- get_arche_tcga()
@@ -43,9 +44,7 @@ mafs <- merge_mafs(meta$SNV.File.Name)
 
 # load in tumour gene counts matrix
 t_counts <- get_tcga_rna()
-
-# load in ccls gene counts matrix
-c_counts <- get_pset_rna("UBR2", gene.symbol = TRUE) |> as.matrix()
+t_counts <- t_counts[,!colnames(t_counts) %in% get_tcga_rep()]
 
 # load in gmt files
 hallmarks <- getGmt("data/rawdata/gmt/h.all.v2025.1.Hs.symbols.gmt")
@@ -80,25 +79,10 @@ write.csv(v3.cosm, file = "data/results/data/2-MolecularSigAnalysis/molecularsig
 t_hm.es <- gsva(ssgseaParam(t_counts, hallmarks), verbose = FALSE)
 t_my.es <- gsva(ssgseaParam(t_counts, myc_targs), verbose = FALSE)
 
-# ssgsea on ccls counts
-c_hm.es <- gsva(ssgseaParam(c_counts, hallmarks), verbose = FALSE)
-c_my.es <- gsva(ssgseaParam(c_counts, myc_targs), verbose = FALSE)
-
 # save results
 write.csv(t_hm.es, file = "data/results/data/2-MolecularSigAnalysis/molecularsig/hallmarks_ES.csv", quote = F, row.names = T)
 write.csv(t_my.es, file = "data/results/data/2-MolecularSigAnalysis/molecularsig/MYC_ES.csv", quote = F, row.names = T)
-write.csv(c_hm.es, file = "data/results/data/2-MolecularSigAnalysis/molecularsig/hallmarks_ccls_ES.csv", quote = F, row.names = T)
-write.csv(c_my.es, file = "data/results/data/2-MolecularSigAnalysis/molecularsig/MYC_ccls_ES.csv", quote = F, row.names = T)
 
-###########################################################
-# Heatmaps cluster by mutational signatures
-###########################################################
-
-plot_pheatmap(og30.cosm, "Original_30")
-plot_pheatmap(v3.cosm, "Updated_60")
-
-plot_heatmap_mutsig(og30.cosm, "og30")
-plot_heatmap_mutsig(v3.cosm, "v3")
 
 ###########################################################
 # Correlate each pair of signatures and plot
@@ -113,19 +97,6 @@ corr_og <- corr_signatures(og30.cosm, "og30")
 corr_v3 <- corr_signatures(v3.cosm, "v3")
 corr_t_hm <- corr_signatures(t_hm.es, "hm")
 corr_t_my <- corr_signatures(t_my.es, "myc")
-corr_c_hm <- corr_signatures(c_hm.es, "hm_ccls", "ccls")
-corr_c_my <- corr_signatures(c_my.es, "myc_ccls", "ccls")
-
-# plot heatmaps of signature correlations (tumours)
-plot_molecularsig_corr(corr_og, "Original 30 COSMIC Signatures", "og30")
-plot_molecularsig_corr(corr_v3, "Mutational Signatures", "v3")
-plot_molecularsig_corr(corr_t_hm, "Hallmark Gene Sets", "hm")
-plot_molecularsig_corr(corr_t_my, "MYC Target Signatures", "myc")
-plot_molecularsig_corr(corr_c_hm, "Hallmark Gene Sets", "hm", "ccls")
-plot_molecularsig_corr(corr_c_my, "MYC Target Signatures", "myc", "ccls")
-
-# plot box plots
-plot_corr_boxplots(corr_v3, corr_t_hm)
 
 ###########################################################
 # Set up for heatmaps
@@ -163,12 +134,19 @@ format_sig_corrs <- function(corr) {
 # Complex heatmap of Hallmarks
 ###########################################################
 
-# make column annotation
 col_ha <- HeatmapAnnotation(
     Annotation = hallmark_categories$category,
     col = list(Annotation = hallmark_pal),
     annotation_name_gp = gpar(fontsize = 9),
-    simple_anno_size = unit(3, "mm")
+    simple_anno_size = unit(3, "mm"),
+    annotation_legend_param = list(
+        Annotation = list(
+            title_gp = gpar(fontsize = 9, fontface = "bold"),
+            labels_gp = gpar(fontsize = 7),
+            grid_width = unit(3, "mm"),
+            grid_height = unit(3, "mm")
+        )
+    )
 )
 
 # format toPlot
@@ -188,7 +166,12 @@ ht <- Heatmap(
     column_names_gp = gpar(fontsize = 8),
     top_annotation = col_ha,
     right_annotation = row_ha,
-    #border = border_col,
+    heatmap_legend_param = list(
+        title_gp = gpar(fontsize = 9, fontface = "bold"),
+        labels_gp = gpar(fontsize = 7),
+        grid_width = unit(3, "mm"),
+        grid_height = unit(5, "mm")
+    ),
     cell_fun = function(j, i, x, y, width, height, fill) {
         if (abs(toPlot[i, j]) > 0.5) {
             grid.text("*", x, y - 0.25 * height, gp = gpar(fontsize = 11, col = "black"))
@@ -196,8 +179,8 @@ ht <- Heatmap(
     }
 )
 
-filename <- "data/results/figures/2-MolecularSigAnalysis/molecularsig/figure1_hallmarks_heatmap.png"
-png(filename, width = 9, height = 4, res = 600, units = "in")
+filename <- "data/results/figures/2-MolecularSigAnalysis/molecularsig/hallmarks_heatmap.png"
+png(filename, width = 8, height = 4, res = 600, units = "in")
 draw(ht,
      heatmap_legend_side = "right", 
      annotation_legend_side = "right",
@@ -213,16 +196,27 @@ col_ha <- HeatmapAnnotation(
     Annotation = sbs_categories$category,
     col = list(Annotation = sbs_pal),
     annotation_name_gp = gpar(fontsize = 9),
-    simple_anno_size = unit(3, "mm")
+    simple_anno_size = unit(3, "mm"),
+    annotation_legend_param = list(
+        Annotation = list(
+            title_gp = gpar(fontsize = 9, fontface = "bold"),
+            labels_gp = gpar(fontsize = 7),
+            grid_width = unit(3, "mm"),
+            grid_height = unit(3, "mm")
+        )
+    )
 )
 
 # format toPlot
 toPlot <- format_sig_corrs(corr_v3)
 
+# remove artefacts (https://cancer.sanger.ac.uk/signatures/sbs/)
+artefacts <- c("SBS27", "SBS43", paste0("SBS", 45:60), "SBS95")
+toPlot <- toPlot[,!colnames(toPlot) %in% artefacts]
+
 # plot
 ht <- Heatmap(
     toPlot,
-    column_split = 4,
     column_title = "Mutational Signatures",
     column_title_side = "bottom",
     column_title_gp = gpar(fontsize = 9),
@@ -231,8 +225,13 @@ ht <- Heatmap(
     col = col_fun,
     row_names_gp = gpar(fontsize = 8),
     column_names_gp = gpar(fontsize = 8),
-    #top_annotation = col_ha,
     right_annotation = row_ha,
+    heatmap_legend_param = list(
+        title_gp = gpar(fontsize = 9, fontface = "bold"),
+        labels_gp = gpar(fontsize = 7),
+        grid_width = unit(3, "mm"),
+        grid_height = unit(5, "mm")
+    ),
     cell_fun = function(j, i, x, y, width, height, fill) {
         if (abs(toPlot[i, j]) > 0.5) {
             grid.text("*", x, y, gp = gpar(fontsize = 12, col = "black"))
@@ -241,7 +240,7 @@ ht <- Heatmap(
 )
 
 filename <- "data/results/figures/2-MolecularSigAnalysis/molecularsig/figure1_cosmic_heatmap.png"
-png(filename, width = 8.5, height = 2, res = 600, units = "in")
+png(filename, width = 6.5, height = 2, res = 600, units = "in")
 draw(ht,
      heatmap_legend_side = "right", 
      annotation_legend_side = "right",

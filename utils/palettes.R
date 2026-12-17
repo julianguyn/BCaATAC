@@ -205,10 +205,10 @@ preclinical_pal2 <- c(
 hallmark_pal <- c(
     "Development" = "#355070",
     "Immune" = "#B56576",
-    "Hormone_Response" = "#C297B8",
-    "Cellular_Stress" = "#90AEC2",
+    "Hormone Response" = "#C297B8",
+    "Cellular Stress" = "#90AEC2",
     "Metabolism" = "#CB866A",
-    "DNA_Damage" = "#E4D5AA",
+    "DNA Damage" = "#E4D5AA",
     "Proliferation" = "#7D6157",
     "Signaling" = "#EBC4C6"
 )
