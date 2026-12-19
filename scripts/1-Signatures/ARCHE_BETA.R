@@ -91,7 +91,7 @@ plot_BETA_cdf <- function(arche) {
 
 cdf_plots <- lapply(arches, plot_BETA_cdf)
 p <- wrap_plots(cdf_plots, ncol = 2)
-ggsave("data/results/figures/1-Signatures/BETA/CDF.png", p, width = 6, height = 7)
+ggsave("data/results/figures/1-Signatures/BETA/CDF.png", p, width = 5, height = 7)
 
 
 # - old code

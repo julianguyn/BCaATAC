@@ -210,7 +210,8 @@ hallmark_pal <- c(
     "Metabolism" = "#CB866A",
     "DNA Damage" = "#E4D5AA",
     "Proliferation" = "#7D6157",
-    "Signaling" = "#EBC4C6"
+    "Signaling" = "#EBC4C6",
+    "Motile cilia" = "#F0C987"
 )
 
 histo_pal <- c(

@@ -9,6 +9,7 @@ suppressPackageStartupMessages({
   library(clusterProfiler)
   library(msigdbr)
   library(fgsea)
+  library(patchwork)
 })
 
 source("utils/plots/deg_analysis.R")
@@ -343,8 +344,8 @@ gene_sets <- list(
 gene_sets <- lapply(gene_sets, function(gs) unique(gs[, c("gs_name", "gene_symbol")]))
 
 
-# gene set lists for fgsea (Hallmark + Reactome)
-gsea_sets <- lapply(gene_sets[c("Hallmark", "Reactome")], function(gs) split(gs$gene_symbol, gs$gs_name))
+# gene set lists for fgsea (Hallmark + Reactome + GO:BP)
+gsea_sets <- lapply(gene_sets[c("Hallmark", "Reactome", "GOBP")], function(gs) split(gs$gene_symbol, gs$gs_name))
 
 gsea_res <- do.call(rbind, lapply(paste0("ARCHE", 1:6), function(a) {
   deg <- read.csv(paste0(dir, "ARCHE_", a, "_vs_Other.csv"))
@@ -372,57 +373,86 @@ write.csv(
 # Plot GSEA results
 ###########################################################
 
-plot_gsea <- function(res, db, terms = NULL, n_top = 5, filename, width = 6, height = 7) {
-
-  res <- res[res$database == db, ]
-  if (is.null(terms)) {
-    sig <- res[res$padj < 0.05, ]
-    terms <- unique(unlist(lapply(split(sig, sig$ARCHE), function(d) {
-      head(d$pathway[order(-abs(d$NES))], n_top)
-    })))
-  }
-
-  toPlot <- res[res$pathway %in% terms, ]
-  toPlot$term <- gsub("_", " ", sub("^(HALLMARK|REACTOME)_", "", toPlot$pathway))
-  toPlot$ARCHE <- factor(toPlot$ARCHE, levels = paste0("ARCHE", 1:6))
-  toPlot$sig <- toPlot$padj < 0.05
-
-  # cluster terms by NES profile across ARCHEs
-  nes_mat <- reshape(toPlot[, c("term", "ARCHE", "NES")], idvar = "term", timevar = "ARCHE", direction = "wide")
-  rownames(nes_mat) <- nes_mat$term
-  nes_mat <- as.matrix(nes_mat[, -1]); nes_mat[is.na(nes_mat)] <- 0
-  toPlot$term <- factor(toPlot$term, levels = rownames(nes_mat)[hclust(dist(nes_mat))$order])
-
-  lim <- max(abs(toPlot$NES))
-
-  p <- ggplot(toPlot, aes(x = ARCHE, y = term)) +
-    geom_point(data = subset(toPlot, sig), aes(size = -log10(padj), fill = NES),
-               shape = 21, color = "black", stroke = 0.3) +
-    # non-significant terms as small dots
-    geom_point(data = subset(toPlot, !sig), aes(fill = NES),
-               shape = 21, color = "grey60", stroke = 0.2, size = 1, alpha = 0.6) +
-    scale_x_discrete(drop = FALSE) +
-    scale_fill_gradient2(low = "#30244E", mid = "white", high = "#985E5E", midpoint = 0, limits = c(-lim, lim)) +
-    scale_size_continuous(range = c(1.5, 5)) +
-    theme_bw() +
-    theme(
-      axis.text.x = element_text(angle = 45, hjust = 1, size = 8),
-      axis.text.y = element_text(size = 7),
-      panel.grid = element_line(linewidth = 0.2),
-      legend.title = element_text(size = 8),
-      legend.text = element_text(size = 7)
-    ) +
-    labs(x = NULL, y = NULL, fill = "NES", size = "-log10(FDR)")
-
-  ggsave(filename, p, width = width, height = height)
-  invisible(p)
+clean_lab <- function(x) {
+  x <- base::sub('^HALLMARK_|^GOBP_', '', x)
+  x <- gsub('_', ' ', x)
+  tools::toTitleCase(x)
 }
 
-# all Hallmarks significant in at least one ARCHE
-hallmark_terms <- unique(gsea_res$pathway[gsea_res$database == "Hallmark" & gsea_res$padj < 0.05])
-plot_gsea(gsea_res, "Hallmark", terms = hallmark_terms,
-          filename = "data/results/figures/2-MolecularSigAnalysis/deg/ARCHE_DEG_GSEA_hallmark.png",
-          width = 6, height = 8)
-plot_gsea(gsea_res, "Reactome", n_top = 5,
-          filename = "data/results/figures/2-MolecularSigAnalysis/deg/ARCHE_DEG_GSEA_reactome.png",
-          width = 8, height = 8)
+# select pathways to plot
+prog <- list(
+  'Proliferation'    = c('HALLMARK_MYC_TARGETS_V1','HALLMARK_E2F_TARGETS','HALLMARK_G2M_CHECKPOINT'),
+  'Signaling'        = c('HALLMARK_WNT_BETA_CATENIN_SIGNALING','HALLMARK_MTORC1_SIGNALING'),
+  'Development'      = c('HALLMARK_NOTCH_SIGNALING','HALLMARK_PROTEIN_SECRETION'),
+  'Metabolism'       = c('HALLMARK_OXIDATIVE_PHOSPHORYLATION','HALLMARK_GLYCOLYSIS',
+                         'HALLMARK_CHOLESTEROL_HOMEOSTASIS','HALLMARK_FATTY_ACID_METABOLISM'),
+  'Hormone Response' = c('HALLMARK_ESTROGEN_RESPONSE_EARLY','HALLMARK_ESTROGEN_RESPONSE_LATE'),
+  'DNA Damage'       = c('HALLMARK_DNA_REPAIR'),
+  'Immune'           = c('HALLMARK_INTERFERON_GAMMA_RESPONSE','HALLMARK_INTERFERON_ALPHA_RESPONSE',
+                         'HALLMARK_INFLAMMATORY_RESPONSE','HALLMARK_TNFA_SIGNALING_VIA_NFKB',
+                         'HALLMARK_IL6_JAK_STAT3_SIGNALING','HALLMARK_ALLOGRAFT_REJECTION',
+                         'HALLMARK_COMPLEMENT','HALLMARK_IL2_STAT5_SIGNALING'),
+  'Cellular Stress'  = c('HALLMARK_HYPOXIA'),
+  'Motile cilia'     = c('GOBP_AXONEME_ASSEMBLY','GOBP_MOTILE_CILIUM_ASSEMBLY',
+                         'GOBP_INTRACILIARY_TRANSPORT'))
+# format
+df <- gsea_res |> select(ARCHE, pathway, NES, padj)
+toPlot <- expand.grid(pathway = unlist(prog), ARCHE = paste0('ARCHE', 1:6), stringsAsFactors = FALSE)
+toPlot$programme <- rep(names(prog), sapply(prog, length))
+toPlot$Source    <- ifelse(grepl('^HALLMARK', toPlot$pathway), 'Hallmark', 'GO:BP')
+toPlot <- toPlot |>
+  left_join(df, by = c('pathway','ARCHE')) |>
+  mutate(sig = !is.na(padj) & padj < 0.05,
+         pathway = factor(clean_lab(pathway), levels = clean_lab(unlist(prog))))
+toPlot$programme <- factor(toPlot$programme, levels = names(prog))
+
+lim <- max(abs(toPlot$NES), na.rm = TRUE) + 0.2
+
+# NES
+p1 <- ggplot(toPlot, aes(ARCHE, pathway, fill = NES)) +
+  geom_tile(data = toPlot |> filter(is.na(NES)), fill = 'grey93', color = 'white') +
+  geom_tile(color = 'white') +
+  scale_fill_gradient2(low = '#30244E', mid = '#F4F2ED', high = '#2E7F6E', midpoint = 0,
+                       limits = c(-lim, lim), na.value = 'grey90', name = 'NES') +
+  facet_grid(programme ~ ., scales = 'free_y', space = 'free_y') +
+  scale_x_discrete(limits = paste0('ARCHE', 1:6)) +
+  labs(x = NULL, y = NULL) +
+  theme_minimal() +
+  theme(
+    strip.text.y = element_blank(), strip.placement = 'outside',
+    strip.background = element_blank(), panel.grid = element_blank(),
+    axis.text.x = element_text(angle = 90, hjust=0.5, vjust=0.5),
+    legend.key.size = unit(5, "mm"),
+    panel.spacing.x = unit(0, "pt"),
+    plot.margin = margin(0, 0, 0, 0)
+  )
+
+# category annotation
+p2 <- ggplot(toPlot, aes(x = 'programme', y = pathway, fill = programme)) +
+  geom_tile(color = 'white') +
+  scale_fill_manual("Annotation", values = hallmark_pal) +
+  facet_grid(programme ~ ., scales = 'free_y', space = 'free_y') +
+  labs(x = NULL, y = NULL) +
+  theme_minimal() +
+  theme(
+    strip.text = element_blank(), panel.grid = element_blank(),
+    axis.ticks = element_blank(), axis.text = element_blank(),
+    legend.key.size = unit(5, "mm"), panel.spacing.x = unit(0, "pt"),
+    plot.margin = margin(0, 0, 0, 0))
+
+# gene-set annotation
+p3 <- ggplot(toPlot, aes(x = 'Source', y = pathway, fill = Source)) +
+  geom_tile(color = 'white') +
+  scale_fill_manual("Signature", values = c('Hallmark' = "#BFB8AD", 'GO:BP' = "#998888")) +
+  facet_grid(programme ~ ., scales = 'free_y', space = 'free_y') +
+  labs(x = NULL, y = NULL) +
+  theme_minimal() +
+  theme(
+    strip.text = element_blank(), panel.grid = element_blank(),
+    axis.ticks = element_blank(), axis.text = element_blank(),
+    legend.key.size = unit(5, "mm"), panel.spacing.x = unit(0, "pt"),
+    plot.margin = margin(0, 0, 0, 0))
+
+p <- p1 + p2 + p3 + plot_layout(widths = c(8, 1, 1), guides = "collect")
+
+ggsave('data/results/figures/2-MolecularSigAnalysis/deg/DEG_NES_heatmap.png', p, width = 5.5, height = 6)
