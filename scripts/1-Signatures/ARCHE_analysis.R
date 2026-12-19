@@ -13,23 +13,18 @@ suppressPackageStartupMessages({
     library(TxDb.Hsapiens.UCSC.hg19.knownGene)
     library(ComplexHeatmap)
     library(GenomicRanges)
-    library(rGREAT)
     library(RColorBrewer)
     library(readxl)
     library(ggsignif)
 })
 
-source("utils/plots/signatures.R")
 source("utils/get_data.R")
 source("utils/palettes.R")
 
 set.seed(123)
 
-
-#' For now, using the 20k sites
-#' May be worth assessing with 10k?
-# analysis = c("20k", "50k", "all") 
-analysis <- "50k"
+# analysis = c(""50k", "all")
+analysis <- "all"
 
 ###########################################################
 # Load in data
@@ -75,7 +70,18 @@ sum_peaks <- c(sum(sig1$diff), sum(sig2$diff), sum(sig3$diff), sum(sig4$diff), s
 # plot peak info
 df <- data.frame(ARCHE = paste0("ARCHE", 1:6),
                 num_windows = num_windows, sum_peaks = sum_peaks)
-plot_ARCHE_peakInfo(df, analysis)
+
+df$ARCHE <- factor(df$ARCHE, levels = paste0("ARCHE", 6:1))
+
+filename <- paste0("data/results/figures/1-Signatures/suppfig1/ARCHE_", analysis, "_peakInfo.png")
+p <- ggplot(df, aes(x = num_windows, y = ARCHE, fill = ARCHE)) +
+    geom_bar(stat = "identity") +
+    scale_fill_manual(values = ARCHE_pal, guide = "none")+
+    geom_text(data = df, aes(label = paste0(num_windows, " (", sum_peaks, "bp)"), x = 1.1e05), size = 3) +
+    theme_classic() +
+    theme(axis.title.y = element_blank()) +
+    labs(x = "Number of 500bp Windows")
+ggsave(filename, p, width = 4, height = 3)
 
 ###########################################################
 # Compute number of overlapping regions
@@ -102,8 +108,20 @@ peak_list <- list(
 )
 
 # plot UPSET plot of overlapping peaks
-m = make_comb_mat(peak_list)
-plot_ATAC_Upset(m, analysis)
+m <- make_comb_mat(peak_list)
+filter <- ifelse(analysis == "50k", 2000000, 8000000)
+m <- m[comb_size(m) > filter]
+
+filename <- paste0("data/results/figures/1-Signatures/suppfig1/ATAC_Upset_", analysis, ".png")
+png(filename, width = 5, height = 3.5, res = 600, units = "in")
+print(
+    UpSet(m, set_order = c(paste0("ARCHE", 1:6)),
+        comb_order = order(-comb_size(m)),
+        bg_col = "gray", 
+        right_annotation = upset_right_annotation(m),
+        top_annotation = upset_top_annotation(m, add_numbers = TRUE))
+)
+dev.off()
 
 ###########################################################
 # Annotate ARCHE peak sets
@@ -129,4 +147,27 @@ annob <- annotateARCHE(grb, "Background")
 
 # plot peakAnno results
 toPlot <- rbind(anno1, anno2, anno3, anno4, anno5, anno6, annob)
-plot_annotatePeak(toPlot, analysis)
+
+filename <- paste0("data/results/figures/1-Signatures/suppfig1/annotatePeak_", analysis, ".png")
+p <- ggplot(toPlot, aes(fill=Feature, y=Frequency, x=ARCHE)) +
+    geom_bar(position="fill", stat="identity", color = "black", linewidth = 0.2) +
+    scale_fill_manual(values = genfeat_pal) +
+    theme_minimal() + 
+    theme(
+        axis.title.x = element_blank(),
+        axis.text.x = element_text(angle = 90, hjust=1, vjust=0.5),
+        legend.key.size = unit(4, "mm")
+    ) +
+    labs(y = "Percentage (%)")
+ggsave(filename, p, width = 4.5, height = 3.5)
+
+
+tt <- toPlot
+tt$ARCHE <- sub("ARCHE", "Subtype", tt$ARCHE)
+colnames(tt)[3] <- "Subtype"
+
+
+i <- 1
+feature = unique(tt$Feature)[i]
+tt[tt$Feature == feature,]
+i <- i + 1

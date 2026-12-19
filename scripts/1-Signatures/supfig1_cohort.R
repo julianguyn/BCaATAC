@@ -72,7 +72,7 @@ p3 <- ggplot(pheno, aes(x = ATAC, y = years_to_birth)) +
     )
 
 p <- p1 + p2 + p3 + plot_layout(widths = c(1,1,2))
-filename <- "data/results/figures/1-Signatures/suppfig1a.png"
+filename <- "data/results/figures/1-Signatures/suppfig1/suppfig1a.png"
 ggsave(filename, p, width = 8, height = 2.5)
 
 
