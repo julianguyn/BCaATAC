@@ -6,6 +6,7 @@ suppressPackageStartupMessages({
 })
 
 source("utils/palettes.R")
+source("utils/get_data.R")
 
 ###########################################################
 # Load in data
@@ -35,7 +36,7 @@ pheno$years_to_birth <- as.numeric(pheno$years_to_birth)
 pheno$PAM50 <- pam50$PAM50[match(rownames(pheno), rownames(pam50))]
 
 ###########################################################
-# Plots
+# Plot stage, age, and subtype
 ###########################################################
 
 p1 <- ggplot(pheno, aes(x = ATAC, fill = PAM50)) +
@@ -51,7 +52,8 @@ p1 <- ggplot(pheno, aes(x = ATAC, fill = PAM50)) +
 
 p2 <- ggplot(pheno, aes(x = ATAC, fill = pathologic_stage)) +
     geom_bar(position = "fill") +
-    scale_fill_manual(values = stage_pal) +
+    scale_fill_manual(values = stage_pal, na.value = "#695F58",
+                labels = c("StageI", "StageII", "StageIII", "StageIV")) +
     scale_y_continuous(labels = scales::percent) +
     labs(y = "Proportion",fill = "Stage") +
     theme_classic() +
@@ -72,3 +74,30 @@ p3 <- ggplot(pheno, aes(x = ATAC, y = years_to_birth)) +
 p <- p1 + p2 + p3 + plot_layout(widths = c(1,1,2))
 filename <- "data/results/figures/1-Signatures/suppfig1a.png"
 ggsave(filename, p, width = 8, height = 2.5)
+
+
+###########################################################
+# Plot stage of 73 BCa with ATAC
+###########################################################
+
+toPlot <- pheno[pheno$ATAC == "ATAC\n(n=74)", ]
+toPlot$ARCHE <- meta$ARCHE[match(rownames(toPlot), meta$Sample.Name)]
+toPlot <- toPlot[!rownames(toPlot) %in% get_tcga_rep(),]
+
+p <- ggplot(toPlot, aes(x = ARCHE, fill = pathologic_stage)) +
+    geom_bar() +
+    scale_y_continuous(expand = c(0,0)) +
+    scale_fill_manual("Stage", 
+                values = c(stage_pal), na.value = "#695F58",
+                labels = c("StageI", "StageII", "StageIII", "StageIV")) +
+    theme_classic() + 
+    theme(
+        axis.text.x = element_text(angle = 90, hjust = 0.5, vjust = 0.5),
+        axis.title.x = element_blank(),
+        legend.key.size = unit(4, "mm")
+    ) +
+    labs(y = "Number of Samples", x = "\nAssigned ARCHE")
+
+png(paste0("data/results/figures/1-Signatures/suppfig1/ARCHE_stage.png"), width = 3, height = 2.5, res = 600, units = "in")
+print(p)
+dev.off()
