@@ -24,7 +24,7 @@ source("utils/palettes.R")
 set.seed(123)
 
 # analysis = c(""50k", "all")
-analysis <- "all"
+analysis <- "50k"
 
 ###########################################################
 # Load in data
@@ -150,7 +150,7 @@ toPlot <- rbind(anno1, anno2, anno3, anno4, anno5, anno6, annob)
 
 filename <- paste0("data/results/figures/1-Signatures/suppfig1/annotatePeak_", analysis, ".png")
 p <- ggplot(toPlot, aes(fill=Feature, y=Frequency, x=ARCHE)) +
-    geom_bar(position="fill", stat="identity", color = "black", linewidth = 0.2) +
+    geom_bar(position="fill", stat="identity", color = "gray20", linewidth = 0.2) +
     scale_fill_manual(values = genfeat_pal) +
     theme_minimal() + 
     theme(
@@ -160,14 +160,3 @@ p <- ggplot(toPlot, aes(fill=Feature, y=Frequency, x=ARCHE)) +
     ) +
     labs(y = "Percentage (%)")
 ggsave(filename, p, width = 4.5, height = 3.5)
-
-
-tt <- toPlot
-tt$ARCHE <- sub("ARCHE", "Subtype", tt$ARCHE)
-colnames(tt)[3] <- "Subtype"
-
-
-i <- 1
-feature = unique(tt$Feature)[i]
-tt[tt$Feature == feature,]
-i <- i + 1

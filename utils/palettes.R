@@ -109,15 +109,15 @@ cancer_type_pal <- c(
 )
 
 genfeat_pal <- c(
-    "Promoter" = "#9C7DA6",
+    "Promoter" = "#97859D",
     "5' UTR" = "#47718A",
     "3' UTR" = "#A6CEE3",
     "1st Exon" = "#51745C",
     "Other Exon" = "#9ABB9F",
-    "1st Intron" = "#B44857",
-    "Other Intron" = "#F4A4AF",
-    "Downstream (<=300)" = "#E5C55E",
-    "Distal Intergenic" = "#F2E3BA"
+    "1st Intron" = "#B36A5E",
+    "Other Intron" = "#D6B5B3",
+    "Downstream (<=300)" = "#DDB47E",
+    "Distal Intergenic" = "#EED7C5"
 )
 
 mrecist_pal <- c(
