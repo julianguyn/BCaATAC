@@ -6,11 +6,22 @@ suppressPackageStartupMessages({
     library(ComplexHeatmap)
     library(circlize)
     library(RColorBrewer)
+    library(ComplexHeatmap)
+    library(circlize)
+    library(ggh4x)
 })
 
 source("utils/palettes.R")
 
 set.seed(101)
+
+###########################################################
+# Load in metadata
+###########################################################
+
+# load in metadata file
+meta <- read.csv("data/rawdata/tcga/TCGA_sourcefiles.csv")
+meta <- meta[match(colnames(counts), meta$Sample.Name),]
 
 ###########################################################
 # Load in HOMER results
@@ -43,230 +54,105 @@ for (arche in paste0("ARCHE", 1:6)) {
   homer <- rbind(homer, df) |> as.data.frame()
 }
 
-# filter TFs
-filtered <- homer %>%
-    filter(
-      qvalue < 0.01,
-      pct_target_seqs > 10,      # >10% presence
-      fold_enrichment > 1.5     # >1.25x background rate
-    ) %>%
-    arrange(desc(pct_diff))
-homer <- homer[homer$motif_name %in% filtered$motif_name,]
-
-# label the FOXA1 dups
-homer$tf_name[grepl("LNCAP-FOXA1-ChIP-Seq", homer$motif_name, fixed = TRUE)] <- "FOXA1 (LNCAP)"
-homer$tf_name[grepl("MCF7-FOXA1-ChIP-Seq", homer$motif_name, fixed = TRUE)]  <- "FOXA1 (MCF7)"
-
 ###########################################################
-# Plot dataframe
+# Get motifs of interest
 ###########################################################
 
-toPlot <- homer %>% 
-  select(ARCHE, tf_name, fold_enrichment) %>%
-  pivot_wider(
-    names_from = ARCHE,
-    values_from = fold_enrichment
-  ) %>% 
-  column_to_rownames("tf_name") %>% as.data.frame()
-
-# create annotation table
-tf_annotation <- data.frame(
-  tf_name = rownames(toPlot),
-  family = c(
-    "Zf (CTCF)", "Sp/KLF", "ETS", "ETS", "ETS",
-    "ETS", "Zf (CTCF)", "bZIP (AP-1)", "bZIP (AP-1)", "bZIP (AP-1)",
-    "bZIP (AP-1)", "bZIP (AP-1)", "bZIP (AP-1)", "bZIP (AP-1)", "CBF/NF-Y",
-    "bZIP (AP-1)", "bZIP (AP-1)", "ETS", "Grainyhead", "Forkhead",
-    "ETS", "IRF", "ETS", "Forkhead", "IRF"
-  ),
-  immune_lineage = c(
-    FALSE, FALSE, FALSE, FALSE, FALSE,
-    FALSE, FALSE, FALSE, FALSE, FALSE,
-    FALSE, FALSE, FALSE, FALSE, FALSE,
-    FALSE, FALSE, TRUE,  FALSE, FALSE,
-    FALSE, TRUE,  TRUE,  FALSE, TRUE
-  ),
-  stringsAsFactors = FALSE
+patterns <- c(
+  # immune / interferon
+  'PU.1' = '^PU[.]1[(]', 'SpiB' = '^SpiB[(]', 'ETS:RUNX' = 'ETS:RUNX',
+  'IRF8' = '^IRF8[(]',   'IRF1' = '^IRF1[(]', 'IRF2' = '^IRF2[(]',
+  'ISRE' = '^ISRE[(]',   'T1ISRE' = '^T1ISRE[(]', 'NF-kB p52' = '^NFkB2',
+  'PRDM1 (BLIMP1)' = '^PRDM1[(]',  'IRF4' = '^IRF4[(]',
+  # quiescent / chromatin architecture (ARCHE1)
+  'Ronin (THAP11)' = '^Ronin[(]', 'YY1' = '^YY1[(]',
+  'BACH2' = '^Bach2[(]',   'GABPA' = '^GABPA[(]',
+  # lineage + proliferation
+  'Sox10' = '^Sox10[(]', 'Sox4' = '^Sox4[(]', 'Sox9' = '^Sox9[(]',
+  'GRHL2' = '^GRHL2[(]', 'LEF1' = '^LEF1[(]',
+  # luminal / ER
+  'FOXA1' = '^FOXA1[(]', 'Foxa2' = '^Foxa2[(]', 'FOXM1' = '^FOXM1[(]',
+  'GATA3' = '^GATA3[(]Zf[)]', 'AP-2a' = '^AP-2alpha',
+  'Foxa3' = '^Foxa3[(]', 'GATA6' = '^Gata6[(]',
+  # NE
+  'ASCL1' = '^Ascl1[(]', 'AP-1' = '^AP-1[(]', 'CTCF' = '^CTCF[(]Zf[)]'
 )
 
 ###########################################################
-# Set colours
+# Format plot
 ###########################################################
 
-family_levels <- unique(tf_annotation$family)
-family_colors <- setNames(
-  colorRampPalette(RColorBrewer::brewer.pal(12, "Paired"))(length(family_levels)),
-  family_levels
-)
+# get canonical motif string per label
+sel <- imap_dfr(patterns, function(pat, lab) {
+  hits <- homer %>% filter(str_detect(motif_name, pat))
+  best <- hits %>% slice_min(log_pvalue, n = 1, with_ties = FALSE) %>% pull(motif_name)
+  hits %>%
+    filter(motif_name == best) %>%
+    group_by(ARCHE) %>% slice_head(n = 1) %>% ungroup() %>%
+    mutate(Label = lab)
+})
 
-immune_colors <- c("TRUE" = "#B56576", "FALSE" = "grey85")
+sel <- sel %>%
+  mutate(neglogQ = -log10(pmax(qvalue, 1e-40)),
+         sig     = qvalue < 0.05,
+         ARCHE   = factor(ARCHE, levels = paste0('ARCHE', 1:6)))
 
-cols <- colorRampPalette(c("#466D9F", "#6878C9", "#7986C7", "#8DC2A4", "#EBE4C5", "#EAEAEA"))(9)
-col_fun <- colorRamp2(
-    seq(3,0,
-        length.out = 9),
-    cols
-)
+# z-score FE per motif across ARCHEs
+plot_z <- sel %>%
+  group_by(Label) %>%
+  mutate(z = (log2(fold_enrichment) - mean(log2(fold_enrichment))) /
+             sd(log2(fold_enrichment))) %>%
+  ungroup()
+lim_z <- max(abs(plot_z$z), na.rm = TRUE)
 
-###########################################################
-# Create annotations
-###########################################################
+# assign each motif to the ARCHE with its highest z
+motif_group <- plot_z %>%
+  group_by(Label) %>%
+  slice_max(z, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  transmute(Label, group = ARCHE, top_z = z) %>%
+  arrange(group, desc(top_z))
 
-col_ha <- HeatmapAnnotation(
-    'ARCHE' = paste0("ARCHE", 1:6),
-    col = list('ARCHE' = ARCHE_pal),
-    simple_anno_size = unit(2, "mm"),
-    show_annotation_name = FALSE,
-    show_legend = FALSE
-)
+ord <- motif_group$Label
 
-row_ha <- rowAnnotation(
-  Family = tf_annotation$family,
-  `Immune Lineage` = tf_annotation$immune_lineage,
-  col = list(
-    Family = family_colors,
-    `Immune Lineage` = immune_colors
-  ),
-  annotation_name_gp = gpar(fontsize = 8),
-  annotation_legend_param = list(
-    Family = list(title = "TF Family", title_gp = gpar(fontsize = 9, fontface = "bold"), labels_gp = gpar(fontsize = 8)),
-    `Immune Lineage` = list(title = "Immune Lineage TF", title_gp = gpar(fontsize = 9, fontface = "bold"), labels_gp = gpar(fontsize = 8))
-  )
-)
+toPlot <- plot_z %>%
+  left_join(motif_group %>% select(Label, group), by = 'Label') %>%
+  mutate(Label = factor(Label, levels = ord),
+         group = factor(group, levels = paste0('ARCHE', 1:6)))
 
 ###########################################################
-# Heatmap
+# Dotplot
 ###########################################################
 
-ht <- Heatmap(
-  toPlot,
-  row_split = 6,
-  cluster_columns = FALSE,
-  name = "Fold\nEnrichment",
-  col = col_fun,
-  row_names_gp = gpar(fontsize = 8),
-  row_names_side = "left",
-  column_names_gp = gpar(fontsize = 8),
-  column_names_rot = 90,
-  row_title = "Transcription Factor",
-  row_title_side = "left",
-  row_title_gp = gpar(fontsize = 9),
-  bottom_annotation = col_ha,
-  right_annotation = row_ha
-)
-filename <- "data/results/figures/1-Signatures/TF_heatmap.png"
-png(filename, width = 4, height = 5, res = 600, units = "in")
-ht
-dev.off()
+p <- ggplot(toPlot, aes(Label, fct_rev(ARCHE), fill = z, size = neglogQ)) +
+  geom_point(shape = 21, alpha = 0.95, stroke = 0.35) +
+  geom_point(data = filter(toPlot, !sig),
+             aes(Label, fct_rev(ARCHE)),
+             shape = 21, fill = 'grey88', colour = 'grey70',
+             size = 1.4, stroke = 0.3, inherit.aes = FALSE) +
+  ggh4x::facet_grid2(
+        . ~ group, scales = "free_x", space = "free_x",
+        strip = ggh4x::strip_themed(
+            background_x = ggh4x::elem_list_rect(fill = ARCHE_pal[levels(droplevels(toPlot$group))])
+        )
+    ) +
+  scale_fill_gradient2(low = '#30244E', mid = '#F4F2ED', high = '#2E7F6E',
+                       midpoint = 0, limits = c(-lim_z, lim_z), oob = scales::squish,
+                       name = 'Z-score\nlog2 FE') +
+  scale_size(limits = c(0, 40), breaks = c(10, 20, 40),
+             labels = c('1e-10','1e-20','>=1e-40'), name = '-log10(q)') +
+  scale_x_discrete(guide = guide_axis(angle = 90)) +
+  theme_minimal() +
+  theme(
+    panel.grid = element_blank(), axis.title.y = element_blank(),
+    axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1, size = 8.5),
+    axis.ticks = element_line(colour = 'gray30', linewidth = 0.3),
+    axis.ticks.length = unit(3, 'pt'),
+    legend.position = 'right',
+    legend.key.size = unit(4, "mm"),
+    strip.text.x = element_text(size = 0, colour = NA, margin = margin(t = 5, b = 5))
+  ) +
+  labs(x = "Transcription factor motif")
 
-
-
-
-###########################################################
-# OLD CODE
-###########################################################
-
-
-library(readxl)
-
-# make dataframe to store results
-tf <- data.frame(matrix(nrow=0, ncol=7))
-
-for (arche in paste0("ARCHE", 1:6)) {
-    label <- paste(gsub("RCHE", "", arche), "K", sep = " - ")
-
-    file <- "data/results/data/1-Signatures/findMotifsGenome/findMotifsGenome.xlsx"
-    motifs <- read_excel(file, sheet = label) |> as.data.frame()
-
-    # get variables and format
-    motifs$Name <- sub("\\/.*", "", motifs$Name)
-    colnames(motifs) <- gsub(" Sequences with Motif", "", colnames(motifs))
-    motifs <- motifs[,c("Name", "Rank", "P-value", "% of Targets", "% of Background")]
-    motifs$Rank <- factor(motifs$Rank, levels = motifs$Rank)
-
-    # compute fold change
-    motifs$FoldChange <- motifs$'% of Targets' / motifs$'% of Background'
-
-    # split name
-    motifs$family <- sub("\\)", "", sub(".*\\(", "", motifs$Name))
-    motifs$Name <- sub("\\(.*", "", motifs$Name)
-
-    motifs$ARCHE <- arche
-
-    tf <- rbind(tf, motifs)
-}
-
-# get unique genes
-genes <- unique(tf$Name)
-
-motif_to_gene <- list(
-  "Sp1"           = "SP1",
-  "KLF17"         = "KLF17",
-  "ETS"           = NA,             # family motif, not a single gene
-  "Elk4"          = "ELK4",
-  "KLF3"          = "KLF3",
-  "Klf15"         = "KLF15",
-  "NFY"           = NA,             # complex of NFYA/NFYB/NFYC, not a single gene
-  "Elk1"          = "ELK1",
-  "Sp5"           = "SP5",
-  "ELF1"          = "ELF1",
-  "KLF1"          = "KLF1",
-  "Fli1"          = "FLI1",
-  "GFY-Staf"      = "ZNF143",       # composite motif; Staf component = ZNF143, GFY unresolved
-  "GABPA"         = "GABPA",
-  "GRHL2"         = "GRHL2",
-  "NF1-halfsite"  = "NFIX",         # half-site variant of NF1 family motif; ambiguous among NFIA/NFIB/NFIC/NFIX
-  "Sox3"          = "SOX3",
-  "Sox9"          = "SOX9",
-  "Sox2"          = "SOX2",
-  "Sox10"         = "SOX10",
-  "Sox17"         = "SOX17",
-  "Sox15"         = "SOX15",
-  "NF1"           = NA,             # family motif; ambiguous among NFIA/NFIB/NFIC/NFIX
-  "Sox4"          = "SOX4",
-  "Sox21"         = "SOX21",
-  "Sox6"          = "SOX6",
-  "SOX1"          = "SOX1",
-  "Sox7"          = "SOX7",
-  "Tlx?"          = NA,             # HOMER flags as low-confidence; could be TLX1/TLX2/NR2E1
-  "FOXM1"         = "FOXM1",
-  "FOXA1"         = "FOXA1",
-  "Foxa2"         = "FOXA2",
-  "Fox:Ebox"      = NA,             # composite motif (FOX site + E-box), not a single gene
-  "Foxa3"         = "FOXA3",
-  "AP-2alpha"     = "TFAP2A",
-  "AP-2gamma"     = "TFAP2C",
-  "FoxL2"         = "FOXL2",
-  "PHA-4"         = "FOXA2",        # C. elegans gene; closest mammalian ortholog (FOXA family)
-  "FoxD3"         = "FOXD3",
-  "Foxo3"         = "FOXO3",
-  "FOXK1"         = "FOXK1",
-  "Foxf1"         = "FOXF1",
-  "FOXP1"         = "FOXP1",
-  "FOXK2"         = "FOXK2",
-  "CTCF"          = "CTCF",
-  "PU.1"          = "SPI1",
-  "ETS1"          = "ETS1",
-  "SpiB"          = "SPIB",
-  "Elf4"          = "ELF4",
-  "Etv2"          = "ETV2",
-  "ETV1"          = "ETV1",
-  "ERG"           = "ERG",
-  "Ets1-distal"   = "ETS1",         # distal genomic site variant of the ETS1 motif
-  "ELF5"          = "ELF5",
-  "IRF8"          = "IRF8",
-  "ETV4"          = "ETV4",
-  "ELF3"          = "ELF3",
-  "BORIS"         = "CTCFL"
-)
-
-unique_genes <- unique(na.omit(unlist(motif_to_gene)))
-writeLines(unique_genes, "data/procdata/TCGA/homer_TF_genes.txt")
-
-motifs_df <- data.frame(
-  motif = names(motif_to_gene),
-  gene = unlist(motif_to_gene)
-)
-tf$gene <- motifs_df$gene[match(tf$Name, motifs_df$motif)]
-
-write.table(tf, "data/procdata/TCGA/homer_compiled_TF_genes.txt")
+filename <- 'data/results/figures/1-Signatures/TF_dotplot.png'
+ggsave(filename, p, width = 8.5, height = 3.5)
