@@ -6,12 +6,83 @@ suppressPackageStartupMessages({
     library(viridis)
     library(patchwork)
     library(rrvgo)
+    library(GenomicRanges)
+    library(rGREAT)
 })
 
 source("utils/plots/signatures.R")
 source("utils/palettes.R")
 
 set.seed(123)
+
+###########################################################
+# Load in BEDs
+###########################################################
+
+analysis <- "50k"
+
+bg <- fread(paste0("data/procdata/ARCHEs/beds/Background.bed"))
+
+sig1 <- fread(paste0("data/procdata/ARCHEs/beds/ARCHE1_", analysis, ".bed"))
+sig2 <- fread(paste0("data/procdata/ARCHEs/beds/ARCHE2_", analysis, ".bed"))
+sig3 <- fread(paste0("data/procdata/ARCHEs/beds/ARCHE3_", analysis, ".bed"))
+sig4 <- fread(paste0("data/procdata/ARCHEs/beds/ARCHE4_", analysis, ".bed"))
+sig5 <- fread(paste0("data/procdata/ARCHEs/beds/ARCHE5_", analysis, ".bed"))
+sig6 <- fread(paste0("data/procdata/ARCHEs/beds/ARCHE6_", analysis, ".bed"))
+
+###########################################################
+# Create GRanges
+###########################################################
+
+# create GRanges
+grb <- GRanges(seqnames = paste0("chr", bg$chrom), ranges = IRanges(bg$chromStart, bg$chromEnd))
+
+gr1 <- GRanges(seqnames = paste0("chr", sig1$chrom), ranges = IRanges(sig1$chromStart, sig1$chromEnd))
+gr2 <- GRanges(seqnames = paste0("chr", sig2$chrom), ranges = IRanges(sig2$chromStart, sig2$chromEnd))
+gr3 <- GRanges(seqnames = paste0("chr", sig3$chrom), ranges = IRanges(sig3$chromStart, sig3$chromEnd))
+gr4 <- GRanges(seqnames = paste0("chr", sig4$chrom), ranges = IRanges(sig4$chromStart, sig4$chromEnd))
+gr5 <- GRanges(seqnames = paste0("chr", sig5$chrom), ranges = IRanges(sig5$chromStart, sig5$chromEnd))
+gr6 <- GRanges(seqnames = paste0("chr", sig6$chrom), ranges = IRanges(sig6$chromStart, sig6$chromEnd))
+
+###########################################################
+# GREAT analysis
+###########################################################
+
+# helper function
+runGREAT <- function(gr, arche, analysis) {
+    
+    job = submitGreatJob(gr, bg, species = "hg38", genome = "hg38", help = FALSE)
+    tbl = getEnrichmentTables(job)
+
+    # save results
+    mf <- as.data.frame(tbl[1])
+    bp <- as.data.frame(tbl[2])
+    cc <- as.data.frame(tbl[3])
+
+    # save column names
+    cols <- gsub("GO.Molecular.Function.", "", colnames(mf))
+    colnames(mf) <- colnames(bp) <- colnames(cc) <- cols
+
+    mf$Label <- "Molecular Feature"
+    bp$Label <- "Biological Process"
+    cc$Label <- "Cellular Component"
+
+    # combine results and filter
+    res <- rbind(bp, mf, cc)
+    res <- res[res$Hyper_Adjp_BH < 0.05,]
+    res <- res[order(res$Hyper_Adjp_BH),]
+
+    write.table(res, file = paste0("data/results/data/1-Signatures/GREAT/", arche, "_", analysis, ".tsv"), quote = F, sep = "\t", col.names = T, row.names = F)
+    return(res)
+}
+
+# run GREAT
+great1 <- runGREAT(gr1, "ARCHE1", analysis)
+great2 <- runGREAT(gr2, "ARCHE2", analysis)
+great3 <- runGREAT(gr3, "ARCHE3", analysis)
+great4 <- runGREAT(gr4, "ARCHE4", analysis)
+great5 <- runGREAT(gr5, "ARCHE5", analysis)
+great6 <- runGREAT(gr6, "ARCHE6", analysis)
 
 ###########################################################
 # Load in GREAT enrichment

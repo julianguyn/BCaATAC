@@ -153,7 +153,7 @@ plot_ARCHE_heatmap <- function(mat) {
 plot_ARCHE_peakInfo <- function(df, analysis) {
 
     df$ARCHE <- factor(df$ARCHE, levels = paste0("ARCHE", 6:1))
-    filename <- paste0("data/results/figures/1-Signatures/ARCHE_", analysis, "_peakInfo.png")
+    filename <- paste0("data/results/figures/1-Signatures/suppfig1/ARCHE_", analysis, "_peakInfo.png")
     png(filename, width = 5, height = 5, res = 600, units = "in")
     print(
         ggplot(df, aes(x = num_windows, y = ARCHE)) +
@@ -162,45 +162,6 @@ plot_ARCHE_peakInfo <- function(df, analysis) {
             theme_classic() +
             labs(x = "Number of 500bp Windows")
     )
-    dev.off()
-}
-
-#' Plot TCGA tumour staging by ARCHE
-#' 
-#' @param tnm string. Column label
-#' 
-plot_stage <- function(toPlot, tnm = "stage") {
-    
-    label <- switch(
-        tnm,
-        stage = "Stage",
-        stageT = "Tumour Size",
-        stageN = "Nodal Status",
-        stageM = "Metastasis"
-    )
-
-    if (tnm == "stage") {
-        p <- ggplot(toPlot, aes(x = signature_assign, fill = stage)) +
-        geom_bar() +
-        scale_y_continuous(expand = c(0,0)) +
-        scale_fill_manual(label, 
-                    values = c(stage_pal), na.value = "#695F58",
-                    labels = c("StageI", "StageII", "StageIII", "StageIV")) +
-        theme_classic() + 
-        theme(axis.text.x = element_blank(), axis.ticks.x = element_blank()) +
-        labs(y = "Number of Tumours", x = "\nAssigned ARCHE")
-    } else {
-        p <- ggplot(toPlot, aes(x = signature_assign, fill = .data[[tnm]])) +
-        geom_bar() +
-        scale_y_continuous(expand = c(0,0)) +
-        scale_fill_manual(label, values = c(unname(stage_pal)), na.value = "#695F58") +
-        theme_classic() +
-        theme(axis.text.x = element_blank(), axis.ticks.x = element_blank()) +
-        labs(y = "Number of Tumours", x = "\nAssigned ARCHE")
-    }
-
-    png(paste0("data/results/figures/1-Signatures/ARCHE_", tnm, ".png"), width = 4, height = 4, res = 600, units = "in")
-    print(p)
     dev.off()
 }
 
