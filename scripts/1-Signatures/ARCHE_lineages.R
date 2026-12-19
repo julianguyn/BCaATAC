@@ -6,6 +6,7 @@ suppressPackageStartupMessages({
     library(matrixStats)
     library(patchwork)
     library(ggnewscale)
+    library(dplyr)
 })
 
 source("utils/get_data.R")
@@ -13,6 +14,7 @@ source("utils/palettes.R")
 
 # read in meta data file
 meta <- read.csv("data/rawdata/TCGA/TCGA_sourcefiles.csv")
+meta <- meta[!meta$Sample.Name %in% get_tcga_rep(),]
 
 # load in pam50 subtyping
 pam50 <- readRDS("data/procdata/TCGA/pam50_subtyping_full_cohort.rds")
@@ -21,76 +23,13 @@ pam50_scores$assigned <- as.character(pam50$subtype)
 
 meta$Subtype <- pam50_scores$assigned[match(meta$Sample.Name, rownames(pam50_scores))]
 
-# ------------------------ Stemness Scores and ARCHEs ------------------------
-
-###########################################################
-# Load in data
-###########################################################
-
-# load in stemness scores
-read_si <- function(sheet) {
-  si <- read_excel("data/rawdata/lineages/1-s2.0-S0092867418303581-mmc1.xlsx", sheet = sheet) |> as.data.frame()
-  si <- si[si$cancer.type == "BRCA",]
-  si$sampleID <- sub("^((?:[^-]+-){2}[^-]+).*", "\\1", si$TCGAlong.id)
-  si$sampleID <- gsub("-", ".", si$sampleID)
-  return(si)
-}
-rna_si <- read_si(1)
-dna_si <- read_si(2)
-
-###########################################################
-# Add SI scores
-###########################################################
-
-toPlot <- meta[,colnames(meta) %in% c("Sample.Name", "ARCHE", "Subtype")]
-toPlot$mRNAsi <- rna_si$mRNAsi[match(toPlot$Sample.Name, rna_si$sampleID)]
-toPlot$'EREG-mRNAsi' <- rna_si$'EREG-mRNAsi'[match(toPlot$Sample.Name, rna_si$sampleID)]
-toPlot$mDNAsi <- dna_si$mDNAsi[match(toPlot$Sample.Name, dna_si$sampleID)]
-toPlot$'EREG-mDNAsi' <- dna_si$'EREG-mDNAsi'[match(toPlot$Sample.Name, dna_si$sampleID)]
-toPlot$DMPsi <- dna_si$DMPsi[match(toPlot$Sample.Name, dna_si$sampleID)]
-toPlot$ENHsi <- dna_si$ENHsi[match(toPlot$Sample.Name, dna_si$sampleID)]
-
-plot_si_score <- function(toPlot, score) {
-  p <- ggplot(toPlot, aes(x = ARCHE, y = .data[[score]])) +
-    #geom_hline(yintercept = 0, linetype = "dashed", color = "gray") +
-    geom_boxplot(aes(fill = ARCHE), outlier.shape = NA) + 
-    scale_fill_manual(values = ARCHE_pal) +
-    new_scale_fill() +
-    geom_jitter(aes(fill = Subtype), 
-      shape = 21, colour = "black", size = 1.5, width = 0.3, alpha = 0.9
-      ) +
-    scale_fill_manual("Subtype", values = subtype_pal) +
-    theme_bw() +
-    theme(
-        legend.position = "none",
-        axis.title.x = element_blank(),
-        axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5),
-        axis.title.y = element_text(size = 9)
-    ) +
-    labs(y = score)
-  return(p)
-}
-  
-
-p1 <- plot_si_score(toPlot, "mRNAsi") + theme(axis.text.x = element_blank())
-p2 <- plot_si_score(toPlot, "EREG-mRNAsi") + theme(axis.text.x = element_blank())
-p3 <- plot_si_score(toPlot, "mDNAsi")
-p4 <- plot_si_score(toPlot, "EREG-mDNAsi") + theme(axis.text.x = element_blank())
-p5 <- plot_si_score(toPlot, "DMPsi") + theme(axis.text.x = element_blank())
-p6 <- plot_si_score(toPlot, "ENHsi")
-
-p <- (p1 + p4) / (p2 + p5) / (p3 + p6)
-ggsave("data/results/figures/1-Signatures/ARCHE_stemness_indices.png", p, width = 4, height = 5)
-
-
-# ------------------------ Lineage Gene Signatures ------------------------
-
 ###########################################################
 # Load in data
 ###########################################################
 
 # load in tumour gene counts matrix
 t_counts <- get_tcga_rna()
+t_counts <- t_counts[,-which(colnames(t_counts) %in% get_tcga_rep())]
 
 ###########################################################
 # Load in gene signatures
@@ -182,35 +121,75 @@ score$ARCHE <- meta$ARCHE[match(score$sample, meta$Sample.Name)]
 score$Subtype <- meta$Subtype[match(score$sample, meta$Sample.Name)]
 
 ###########################################################
+# Wilcoxon signed-rank test
+###########################################################
+
+# get pvalues
+pvals <- score %>%
+    group_by(ARCHE, label) %>%
+    summarise(
+        n = sum(!is.na(sig_score)),
+        median_score = median(sig_score, na.rm = TRUE),
+        mean_score = mean(sig_score, na.rm = TRUE),
+        p_value = wilcox.test(
+            sig_score,
+            mu = 0,
+            alternative = "two.sided"
+        )$p.value,
+        .groups = "drop"
+    ) %>%
+    mutate(
+        padj = p.adjust(p_value, method = "BH"),
+        sig = case_when(
+            padj < 0.01 ~ "**",
+            padj < 0.05 ~ "*",
+            TRUE ~ ""
+        )
+    ) |> as.data.frame()
+
+
+###########################################################
 # Plot scores
 ###########################################################
 
-plot_lineage_score <- function(score, label) {
+plot_lineage_score <- function(score, pvals, label) {
 
     toPlot <- score[score$label == label,]
+    labs <- pvals[pvals$label == label,]
+    labs$y <- max(toPlot$sig_score, na.rm = TRUE) + 0.3
+
     p <- ggplot(toPlot, aes(x = ARCHE, y = sig_score)) +
-        geom_hline(yintercept = 0, linetype = "dashed", color = "gray") +
+        geom_hline(yintercept = 0, linetype = "dashed") +
         geom_boxplot(aes(fill = ARCHE), outlier.shape = NA) + 
-        scale_fill_manual(values = ARCHE_pal) +
+        geom_text(
+            data = labs,
+            aes(x = ARCHE, y = y, label = sig),
+            inherit.aes = FALSE,
+            size = 5
+        ) +
+        scale_fill_manual(values = ARCHE_pal, guide = "none") +
         new_scale_fill() +
         geom_jitter(aes(fill = Subtype), 
                     shape = 21, colour = "black", size = 1.5, width = 0.3, alpha = 0.9
                     ) +
-        scale_fill_manual("Subtype", values = subtype_pal) +
-        theme_bw() +
+        scale_fill_manual("Subtype", values = subtype_pal, guide = guide_legend(override.aes = list(size = 2.5))) +
+        theme_classic() +
         theme(
-            legend.position = "none",
             axis.title.x = element_blank(),
             axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5),
-            axis.title.y = element_text(size = 9)
+            axis.title.y = element_text(size = 10),
+            plot.title = element_text(size = 11, hjust = 0.5, face = "bold"),
+            legend.key.size = unit(4, "mm"),
+            legend.title = element_text(size = 10)
         ) +
-        labs(y = sub("_", " ", label))
+        labs(y = "Signature Score", title = sub("_", " ", label))
     return(p)
 }
 
-p1 <- plot_lineage_score(score, "Basal_myoepithelial") + theme(axis.text.x = element_blank())
-p2 <- plot_lineage_score(score, "Luminal_mature") + theme(axis.text.x = element_blank())
-p3 <- plot_lineage_score(score, "Luminal_progenitor")
+p1 <- plot_lineage_score(score, pvals, "Basal_myoepithelial")
+p2 <- plot_lineage_score(score, pvals, "Luminal_mature")
+p3 <- plot_lineage_score(score, pvals, "Luminal_progenitor")
 
-p <- p1 / p2 / p3
-ggsave("data/results/figures/1-Signatures/ARCHE_lineages.png", p, width = 2, height = 5)
+p <- p1 + p2 + p3 + plot_layout(guides = "collect")
+
+ggsave("data/results/figures/1-Signatures/ARCHE_lineages.png", p, width = 8, height = 3)
