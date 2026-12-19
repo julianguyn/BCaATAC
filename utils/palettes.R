@@ -214,6 +214,13 @@ hallmark_pal <- c(
     "Motile cilia" = "#F0C987"
 )
 
+msigdb_pal <- c(
+    "WNT signaling" = "#C297B8",
+    "Neural-crest" = "#A07171",
+    "Luminal mature" = "#6278A0",
+    "Motile-cilia" = "#F0C987"
+)
+
 histo_pal <- c(
     "Infiltrating Ductal Carcinoma" = "#9498bb",
     "Infiltrating Lobular Carcinoma" = "#613F75",
