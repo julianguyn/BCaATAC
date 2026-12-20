@@ -13,9 +13,8 @@ source("utils/palettes.R")
 
 # load in metadata
 meta <- read.csv("data/rawdata/TCGA/TCGA_sourcefiles.csv")
+meta <- meta[!meta$Sample.Name %in% get_tcga_rep(),]
 
-# label dup
-dup <- "TCGA.A2.A0T4"
 
 # load in ecotypes
 ecotypes <- read.table("data/rawdata/tcga/TCGA_cell_state_assignments.tsv", header = TRUE)
@@ -23,7 +22,6 @@ ecotypes$sample_id <- sub("^(TCGA\\.[^.]+\\.[^.]+).*", "\\1", ecotypes$TCGA_ID)
 ecotypes <- ecotypes[ecotypes$sample_id %in% meta$Sample.Name,]
 ecotypes <- ecotypes[ecotypes$Tissue == "Tumor", ]
 rownames(ecotypes) <- ecotypes$sample_id
-ecotypes <- ecotypes[!rownames(ecotypes) == dup,]
 
 # load in cibersort
 cibersort <- read.table("data/rawdata/tcga/TCGA.Kallisto.fullIDs.cibersort.relative.tsv", header = TRUE)
@@ -83,7 +81,7 @@ kw <- sapply(levels(toPlot$CellType), function(cell) {
 })
 fdr <- p.adjust(kw, method = "BH")
 kw_labs <- data.frame(CellType = factor(names(kw), levels = ciber_cells),
-                      label = ifelse(is.na(kw), "all zero",
+                      label = ifelse(is.na(kw), "-",
                                      paste0("FDR = ", signif(fdr, 2))))
 
 # helper function to plot boxplots for a set of cell types
@@ -110,15 +108,15 @@ plot_ciber <- function(cells, filename, ncol, width, height) {
             strip.text = element_text(face = "bold"),
             axis.title.y = element_text(size = 10)
         )
-    ggsave(paste0("data/results/figures/3.5-ARCHE5/cibersort/", filename), p, width = width, height = height)
+    ggsave(paste0("data/results/figures/3.5-IntratumouralHeterogeneity/cibersort/", filename), p, width = width, height = height)
 }
-
-# all 22 cell types
-plot_ciber(ciber_cells, "cibersort_boxplots_all.png", ncol = 6, width = 11, height = 6)
 
 # only cell types with FDR < 0.1
 sig_cells <- names(fdr)[!is.na(fdr) & fdr < 0.1]
 plot_ciber(sig_cells, "cibersort_boxplots_fdr0.1.png", ncol = length(sig_cells), width = 9, height = 2.2)
+
+# remaining 17 cell types
+plot_ciber(ciber_cells[-which(ciber_cells %in% sig_cells)], "cibersort_boxplots_all.png", ncol = 6, width = 11, height = 4.5)
 
 
 ###########################################################
@@ -165,7 +163,6 @@ get_cs_labels <- function(celltype, states) {
 ###########################################################
 
 toPlot <- ecotypes[,grep("assignment", colnames(ecotypes))]
-toPlot <- toPlot[!rownames(toPlot) == dup,]
 toPlot$ARCHE <- mat$signature_assign[match(rownames(toPlot), mat$variable)]
 
 toPlot$Ecotype_assignment <- factor(toPlot$Ecotype_assignment, levels = paste0("CE", 1:10))
@@ -180,7 +177,7 @@ p <- ggplot(toPlot, aes(x = ARCHE, fill = Ecotype_assignment)) +
     geom_bar(position = "fill", color = "black", linewidth = 0.2) +
     geom_text(data = labs_df, aes(y = Freq, label = label), position = position_fill(vjust = 0.5), size = 3) +
     scale_y_continuous(labels = scales::percent, expand = c(0, 0)) +
-    scale_fill_manual(values = RColorBrewer::brewer.pal(12, "Set3")[c(1:8, 11, 10)],
+    scale_fill_manual(values = ecotype_pal,
                       name = "Ecotype", na.value = "grey60", drop = FALSE,
                       labels = function(x) ifelse(is.na(x), "Unassigned", ce_labels[x])) +
     labs(y = "Proportion of samples") +
@@ -191,121 +188,4 @@ p <- ggplot(toPlot, aes(x = ARCHE, fill = Ecotype_assignment)) +
         legend.key.size = unit(4, "mm"),
         legend.title = element_text(size = 10)
     )
-ggsave("data/results/figures/3.5-ARCHE5/ecotypes/ecotype_prop.png", p, width = 5.5, height = 3)
-
-
-# - following plots are not used
-
-###########################################################
-# Cell State assignment per assigned ARCHE
-###########################################################
-
-for (col in colnames(toPlot)[grep("State_assignment", colnames(toPlot))]) {
-
-    celltype <- sub("State_assignment\\.", "", col)
-
-    # proportion labels for this cell type (only shown if > 30%)
-    cs_labs <- as.data.frame(table(ARCHE = toPlot$ARCHE, state = toPlot[[col]], useNA = "ifany"))
-    colnames(cs_labs)[2] <- col
-    cs_labs <- cs_labs[!is.na(cs_labs$ARCHE) & cs_labs$Freq > 0,]
-    cs_labs$prop <- cs_labs$Freq / ave(cs_labs$Freq, cs_labs$ARCHE, FUN = sum)
-    cs_labs$label <- ifelse(cs_labs$prop > 0.3, paste0(round(cs_labs$prop * 100), "%"), "")
-
-    p <- ggplot(toPlot, aes(x = ARCHE, fill = .data[[col]])) +
-        geom_bar(position = "fill", color = "black", linewidth = 0.2) +
-        geom_text(data = cs_labs, aes(y = Freq, label = label), position = position_fill(vjust = 0.5), size = 3) +
-        scale_y_continuous(labels = scales::percent, expand = c(0, 0)) +
-        scale_fill_manual(values = RColorBrewer::brewer.pal(12, "Set3")[c(1:8, 11, 10)],
-                        name = "Cell State", na.value = "grey60", drop = FALSE,
-                        labels = function(x) ifelse(is.na(x), "Unassigned", get_cs_labels(celltype, x))) +
-        labs(y = "Proportion of samples") +
-        theme_minimal() +
-        theme(
-            axis.title.x = element_blank(),
-            axis.text.x = element_text(angle=90, hjust=1, vjust=0.5),
-            legend.key.size = unit(5, "mm")
-        )
-    lab <- sub("State_assignment\\.", "", col)
-    ggsave(paste0("data/results/figures/3.5-ARCHE5/ecotypes/cs_", lab, "_prop.png"), p, width = 6.5, height = 3.5)
-}
-
-###########################################################
-# Correlation between ARCHE scores and abundances
-###########################################################
-
-# helper function to correlation signature scores
-corr_abundance <- function(arche) {
-    subset_df <- mat[mat$ARCHE == arche,]
-    subset_df <- subset_df[!subset_df$variable == subset_df$variable[duplicated(subset_df$variable)],]
-    ecs <- ecotypes[match(subset_df$variable, ecotypes$sample_id),grep("abundance", colnames(ecotypes))]
-
-    res <- data.frame(Feature = colnames(ecs), Correlation = NA, pval = NA)
-    for (col in colnames(ecs)) {
-        corr <- cor.test(subset_df$value, ecs[[col]], method = "spearman") |> suppressWarnings()
-        res$Correlation[res$Feature == col] <- corr$estimate
-        res$pval[res$Feature == col] <- corr$p.value
-    }
-    res$ARCHE <- arche
-    return(res)
-}
-
-corr_scores <- rbind(
-    corr_abundance("ARCHE1"), corr_abundance("ARCHE2"),
-    corr_abundance("ARCHE3"), corr_abundance("ARCHE4"),
-    corr_abundance("ARCHE5"), corr_abundance("ARCHE6")
-)
-corr_scores$Feature <- factor(corr_scores$Feature, levels = unique(corr_scores$Feature))
-corr_scores$ARCHE <- factor(corr_scores$ARCHE, levels = paste0("ARCHE", 6:1))
-
-# make colour palette
-cols <- colorRampPalette(c("#39066B", "#B18ED6", "#EBEBEB", "#75BFB2", "#008A8C"))(9)
-
-# plot correlation
-p <- ggplot(corr_scores, aes(x = Feature, y = ARCHE, fill = Correlation)) +
-    geom_tile() +
-    scale_fill_gradientn(colours = cols, limits = c(-1, 1)) +
-    theme(
-        axis.text.x = element_text(angle = 90, hjust=1, vjust=0.5),
-        axis.title.y = element_blank(),
-        legend.key.size = unit(3, "mm")
-    )
-ggsave("data/results/figures/3.5-ARCHE5/ecotypes/abundance_corr.png", p, width = 10, height = 4.5)
-
-###########################################################
-# Cumulative abundance per ARCHE
-###########################################################
-
-# helper function to sum ec scores
-sum_abundance <- function(arche) {
-    subset_df <- mat[,c("variable", "signature_assign")] |> unique()
-    subset_df <- subset_df[!subset_df$variable == subset_df$variable[duplicated(subset_df$variable)],]
-    subset_df <- subset_df[subset_df$signature_assign == arche,]
-    ecs <- ecotypes[rownames(ecotypes) %in% subset_df$variable,grep("abundance", colnames(ecotypes))]
-    
-    res <- colMeans(ecs) |> as.data.frame()
-    colnames(res) <- "Score"
-    res$Feature <- rownames(res)
-    res$ARCHE <- arche
-    return(res)
-}
-
-sum_scores <- rbind(
-    sum_abundance("ARCHE1"), sum_abundance("ARCHE2"),
-    sum_abundance("ARCHE3"), sum_abundance("ARCHE4"),
-    sum_abundance("ARCHE5"), sum_abundance("ARCHE6")
-)
-sum_scores$Feature <- factor(sum_scores$Feature, levels = unique(sum_scores$Feature))
-sum_scores$ARCHE <- factor(sum_scores$ARCHE, levels = paste0("ARCHE", 6:1))
-
-# make colour palette
-cols <- colorRampPalette(c("#F4EBBE", "#C5CEA6", "#A9C196", "#8AB198", "#5A878C"))(5)
-
-# plot correlation
-p <- ggplot(sum_scores, aes(x = Feature, y = ARCHE, fill = Score)) +
-    geom_tile() +
-    scale_fill_gradientn(colours = cols, limits = c(0, 0.6)) +
-    theme(
-        axis.text.x = element_text(angle = 90, hjust=1, vjust=0.5),
-        axis.title.y = element_blank(),
-        legend.key.size = unit(3, "mm")
-    )
+ggsave("data/results/figures/3.5-IntratumouralHeterogeneity/ecotypes/ecotype_prop.png", p, width = 5.5, height = 3)

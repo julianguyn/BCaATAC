@@ -143,6 +143,19 @@ stage_pal <- c(
     "stageiv" = "#A97360"
 )
 
+ecotype_pal <- c(
+    "CE1" = "#BDE2DB",
+    "CE2" = "#FFEEB1",
+    "CE3" = "#B4B2C4",
+    "CE4" = "#799DB6",
+    "CE5" = "#BCD3B7",
+    "CE6" = "#FFD3A1",
+    "CE7" = "#90AB87",
+    "CE8" = "#F0CFCF",
+    "CE9" = "#D1877F",
+    "CE10" = "#8D748E"
+)
+
 two_pal <- c(
     "#A9654F", 
     "#BFB0AB"
