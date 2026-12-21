@@ -61,16 +61,19 @@ indiv_pset_rna_corr <- function(pset, sen, drug, gene, label, pcc_res) {
 ###########################################################
 
 pairs <- c(
+    "Alpelisib_ENSG00000121879", #PIK3CA
+    "Dactolisib_ENSG00000121879", #PIK3CA
+    #"Dactolisib_ENSG00000171862" #PTEN,
+    "Pictilisib_ENSG00000121879", #PIK3CA
+    #"Pictilisib_ENSG00000171862", #PTEN
+
     "Trastuzumab_ENSG00000141736", #ERBB2
     "Lapatinib_ENSG00000141736", #ERBB2
     "Afatinib_ENSG00000141736", #ERBB2
-    "Bortezomib_ENSG00000141736", #ERBB2
-    "Tamoxifen_ENSG00000091831", #ESR1
-    "Erlotinib_ENSG00000146648", #EGFR
+    "Erlotinib_ENSG00000146648", #EFR
     "Erlotinib_ENSG00000118785", #osteopontin (SPP1)
     "Erlotinib_ENSG00000136826", #KLF4
-    "Vorinostat_ENSG00000094631", #HDAC6
-    "Pevonedistat_ENSG00000171862", #PTEN
+
     "Trametinib_ENSG00000196712", #NF1
     #"Trametinib_ENSG00000169032", #MAP2K1
     #"Trametinib_ENSG00000133703", #KRAS
@@ -86,22 +89,24 @@ pairs <- c(
     #"PD-0325901_ENSG00000133703", #KRAS - Mirdametinib
     #"PD-0325901_ENSG00000174775", #HRAS - Mirdametinib
     "PD-0325901_ENSG00000157764", #BRAF - Mirdametinib
+
     #"Carboplatinum_ENSG00000012048", #BRCA1
     #"Carboplatinum_ENSG00000139618", #BRCA2
     "Topotecan_ENSG00000198900", #TOP1
     #"Gemcitabine_ENSG00000012048", #BRCA1
     "Gemcitabine_ENSG00000167325", #RRM1
     "Gemcitabine_ENSG00000112759", #SLC29A1
-    "Gemcitabine_ENSG00000012061", #ERCC1
+    #"Gemcitabine_ENSG00000012061", #ERCC1
     "Doxorubicin_ENSG00000131747", #TOP2A
     "Epirubicin_ENSG00000131747", #TOP2A
     "Docetaxel_ENSG00000258947", #TUBB3
     "Paclitaxel_ENSG00000258947", #TUBB3
-    "Alpelisib_ENSG00000121879", #PIK3CA
-    "Dactolisib_ENSG00000121879", #PIK3CA
-    #"Dactolisib_ENSG00000171862" #PTEN,
-    "Pictilisib_ENSG00000121879" #PIK3CA
-    #"Pictilisib_ENSG00000171862", #PTEN
+
+    "Tamoxifen_ENSG00000091831", #ESR1
+    "Vorinostat_ENSG00000094631", #HDAC6
+
+    "Bortezomib_ENSG00000141736", #ERBB2
+    "Pevonedistat_ENSG00000171862" #PTEN
 )
 
 ###########################################################
@@ -162,57 +167,22 @@ toPlot$ARCHE_PCC <- pc_normzs_cells_sumdev$pc[match(toPlot$pset_pair, pc_normzs_
 toPlot$ARCHE_pval <- pc_normzs_cells_sumdev$pvalue[match(toPlot$pset_pair, pc_normzs_cells_sumdev$pset_pair)]
 toPlot$ARCHE <- sub("_.*", "", toPlot$pair)
 
-toPlot$withBiomarker <- ifelse(toPlot$Drug %in% c("Trastuzumab", "Lapatinib", "Alpelisib", "Tamoxifen"), "FDA-Approved\nBiomarker", "No Biomarker")
+toPlot$withBiomarker <- ifelse(toPlot$Drug %in% c("Trastuzumab", "Lapatinib", "Alpelisib", "Tamoxifen"), "FDA-Approved Biomarker", "No Biomarker")
 toPlot$Drug <- factor(toPlot$Drug, levels = names(drug_class_pal))
 
 ###########################################################
 # Plot PCC comparisons
 ###########################################################
 
-drug_class_pal <- c(
-    # PI3K inhibitors
-    "Alpelisib" = "#0B507D",
-    "Pictilisib" = "#81C9DC",
-    "Dactolisib" = "#6D8EA0",
-
-    # ERBB-family targeted
-    "Trastuzumab" = "#394366",
-    "Lapatinib" = "#B39ED3",
-    "Afatinib" = "#9B598F",
-    "Erlotinib" = "#7A5991",
-
-    # MEKi
-    "Mirdametinib" = "#386736",
-    "Selumetinib" = "#ADCB9B",
-    "Trametinib" = "#70917F",
-
-    # Cytotoxics
-    "Epirubicin" = "#C2B9AE",
-    "Doxorubicin" = "#DD5B5B",
-    "Paclitaxel" = "#9A050A",
-    "Docetaxel" = "#8B6B8E",
-    "Carboplatinum" = "#F08716",
-    "Topotecan" = "#4C1112",
-    "Gemcitabine" = "#F1BEC5",
-
-    # Endocrine / epigenetic
-    "Tamoxifen" = "#644007",
-    "Vorinostat" = "#E8CF90",
-
-    # Ubiquitin-proteasome system
-    "Bortezomib"   = "#806E6E",
-    "Pevonedistat" = "#BFB8AD"
-)
-
 drug_class_map <- data.frame(
     Drug = names(drug_class_pal),
     Class = c(
+        rep("Endocrine / epigenetic", 2),
         rep("PI3K inhibitors", 3),
+        rep("Ubiquitin-proteasome system", 2),
         rep("ERBB-family targeted", 4),
         rep("MEK inhibitors", 3),
-        rep("Cytotoxics", 7),
-        rep("Endocrine / epigenetic", 2),
-        rep("Ubiquitin-proteasome system", 2)
+        rep("Cytotoxics", 7)
     )
 )
 
@@ -224,10 +194,10 @@ toPlot <- toPlot[!toPlot$PSet == "GDSC2",]
 
 p <- ggplot(toPlot, aes(x = abs(ARCHE_PCC), y = abs(PCC), color = Drug, shape = withBiomarker)) +
     geom_abline(slope = 1, intercept = 0, linetype = "dashed", linewidth = 0.5) +
-    geom_point(size = 3, alpha = 0.75) +
+    geom_point(size = 3.5, alpha = 0.75) +
     scale_color_manual(values = drug_class_pal) +
     scale_shape_manual(values = c(17, 16)) +
-    facet_wrap(~DrugClass) +
+    facet_wrap(~DrugClass, ncol = 2) +
     xlim(c(0, 1)) + ylim(c(0, 1)) +
     theme_classic() +
     theme(
@@ -236,4 +206,4 @@ p <- ggplot(toPlot, aes(x = abs(ARCHE_PCC), y = abs(PCC), color = Drug, shape = 
     ) +
     labs(shape = "Drug Biomarker Status", x = "Absolute PCC (ARCHEs)", y = "Absolute PCC (Gene Expression)")
 filename <- "data/results/figures/4-DrugResponse/benchmarks/compiled/rna_all_markers.png"
-ggsave(filename, p, width = 9, height = 4.5)
+ggsave(filename, p, width = 6.25, height = 6.25)

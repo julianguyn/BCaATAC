@@ -108,6 +108,36 @@ cancer_type_pal <- c(
     "lusc" = "#B2A3B5"
 )
 
+drug_class_pal <- c(
+    # Endocrine / epigenetic
+    "Tamoxifen" = "#644007",
+    "Vorinostat" = "#E8CF90",
+    # PI3K inhibitors
+    "Alpelisib" = "#0B507D",
+    "Pictilisib" = "#81C9DC",
+    "Dactolisib" = "#6D8EA0",
+    # Ubiquitin-proteasome system
+    "Bortezomib"   = "#806E6E",
+    "Pevonedistat" = "#BFB8AD",
+    # ERBB-family targeted
+    "Trastuzumab" = "#394366",
+    "Lapatinib" = "#B39ED3",
+    "Afatinib" = "#9B598F",
+    "Erlotinib" = "#7A5991",
+    # MEKi
+    "Mirdametinib" = "#386736",
+    "Selumetinib" = "#ADCB9B",
+    "Trametinib" = "#70917F",
+    # Cytotoxics
+    "Epirubicin" = "#C2B9AE",
+    "Doxorubicin" = "#DD5B5B",
+    "Paclitaxel" = "#9A050A",
+    "Docetaxel" = "#8B6B8E",
+    "Carboplatinum" = "#F08716",
+    "Topotecan" = "#4C1112",
+    "Gemcitabine" = "#F1BEC5"
+)
+
 genfeat_pal <- c(
     "Promoter" = "#97859D",
     "5' UTR" = "#47718A",
