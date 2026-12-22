@@ -506,3 +506,12 @@ Date: October 28, 2026
 Source: https://github.com/bhklab/SignatureSets/blob/main/data-raw/signature_information_io.csv
 
 ```
+
+```markdown
+### ER-status
+
+File: 41467_2022_35076_MOESM15_ESM.xlsx
+Date: December 22, 2026
+Source: Supplementary File (Dataset) 12 from https://www.nature.com/articles/s41467-022-35076-w#Sec54
+
+```

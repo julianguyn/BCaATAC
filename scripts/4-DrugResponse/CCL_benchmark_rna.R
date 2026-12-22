@@ -201,9 +201,9 @@ p <- ggplot(toPlot, aes(x = abs(ARCHE_PCC), y = abs(PCC), color = Drug, shape = 
     xlim(c(0, 1)) + ylim(c(0, 1)) +
     theme_classic() +
     theme(
-        panel.border = element_rect(color = "black", fill = NA, linewidth = 0.75),
+        panel.border = element_rect(color = "black", fill = NA, linewidth = 1),
         legend.key.size = unit(4, "mm")
     ) +
     labs(shape = "Drug Biomarker Status", x = "Absolute PCC (ARCHEs)", y = "Absolute PCC (Gene Expression)")
 filename <- "data/results/figures/4-DrugResponse/benchmarks/compiled/rna_all_markers.png"
-ggsave(filename, p, width = 6.25, height = 6.25)
+ggsave(filename, p, width = 6.25, height = 6)
