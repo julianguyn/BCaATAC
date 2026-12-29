@@ -114,28 +114,28 @@ drug_class_pal <- c(
     "Vorinostat" = "#E8CF90",
     # PI3K inhibitors
     "Alpelisib" = "#0B507D",
-    "Pictilisib" = "#81C9DC",
-    "Dactolisib" = "#6D8EA0",
+    "Pictilisib" = "#C19E9E",
+    "Dactolisib" = "#8CADBF",
     # Ubiquitin-proteasome system
-    "Bortezomib"   = "#806E6E",
-    "Pevonedistat" = "#BFB8AD",
+    "Bortezomib"   = "#A24232",
+    "Pevonedistat" = "#B8B08D",
     # ERBB-family targeted
-    "Trastuzumab" = "#394366",
-    "Lapatinib" = "#B39ED3",
-    "Afatinib" = "#9B598F",
-    "Erlotinib" = "#7A5991",
+    "Trastuzumab" = "#692525",
+    "Lapatinib" = "#A9C2B2",
+    "Afatinib" = "#63446A",
+    "Erlotinib" = "#777A9B",
     # MEKi
     "Mirdametinib" = "#386736",
-    "Selumetinib" = "#ADCB9B",
-    "Trametinib" = "#70917F",
+    "Selumetinib" = "#B0BD9C",
+    "Trametinib" = "#69426C",
     # Cytotoxics
-    "Epirubicin" = "#C2B9AE",
-    "Doxorubicin" = "#DD5B5B",
-    "Paclitaxel" = "#9A050A",
-    "Docetaxel" = "#8B6B8E",
-    "Carboplatinum" = "#F08716",
-    "Topotecan" = "#4C1112",
-    "Gemcitabine" = "#F1BEC5"
+    "Epirubicin" = "#876C55",
+    "Doxorubicin" = "#542916",
+    "Paclitaxel" = "#DC7F63",
+    "Docetaxel" = "#D0B5A7",
+    "Carboplatinum" = "#A4B5C9",
+    "Topotecan" = "#4194B8",
+    "Gemcitabine" = "#0D3656"
 )
 
 genfeat_pal <- c(

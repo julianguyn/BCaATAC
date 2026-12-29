@@ -330,7 +330,7 @@ drug_class_map <- data.frame(
         rep("Endocrine / epigenetic", 2),
         rep("PI3K inhibitors", 3),
         rep("Ubiquitin-proteasome system", 2),
-        rep("ERBB-family targeted", 4),
+        rep("ErbB-family targeted", 4),
         rep("MEK inhibitors", 3),
         rep("Cytotoxics", 7)
     )
@@ -345,9 +345,11 @@ p <- ggplot(toPlot, aes(x = abs(ARCHE_PCC), y = abs(Mut_PCC), color = Drug, shap
     geom_abline(slope = 1, intercept = 0, linetype = "dashed", linewidth = 0.5) +
     geom_point(size = 3.5, alpha = 0.75) +
     scale_color_manual(values = drug_class_pal) +
+    guides(color = "none") +
     scale_shape_manual(values = c("FDA-Approved Biomarker" = 17, "No Biomarker" = 16), drop = FALSE) +
-    facet_wrap(~DrugClass, ncol = 2) +
-    xlim(c(0, 1)) + ylim(c(0, 1)) +
+    facet_wrap(~DrugClass, ncol = 3) +
+    ylim(c(0, 1)) +
+    scale_x_continuous(breaks = seq(0, 1, by = 0.25), labels = c("0", "0.25", "0.5", "0.75", "1"), limits = c(0, 1)) +
     theme_classic() +
     theme(
         panel.border = element_rect(color = "black", fill = NA, linewidth = 1),
@@ -355,4 +357,4 @@ p <- ggplot(toPlot, aes(x = abs(ARCHE_PCC), y = abs(Mut_PCC), color = Drug, shap
     ) +
     labs(shape = "Drug Biomarker Status", x = "Absolute PCC (ARCHEs)", y = "Absolute PCC (Mutation)")
 filename <- "data/results/figures/4-DrugResponse/benchmarks/compiled/mut_all_markers.png"
-ggsave(filename, p, width = 6.25, height = 4.5)
+ggsave(filename, p, width = 7.5, height = 2)
