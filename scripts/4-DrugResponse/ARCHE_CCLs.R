@@ -206,12 +206,3 @@ plot_indiv <- function(arche, drug, scores) {
 
 plot_indiv("ARCHE4", "Docetaxel", normzs_cells_sumdev)
 plot_indiv("ARCHE6", "Docetaxel", normzs_cells_sumdev)
-
-###########################################################
-# ARCHE2 vs ARCHE5
-###########################################################
-
-# function from source("utils/compute_drug_response.R")
-
-a2va5 <- compile_diff(zscore_cells_sumdev, "ARCHE2", "ARCHE5", a2va5_drug_pal, "A2vsA5_zscore_sumdev")
-a2va5 <- compile_diff(normzs_cells_sumdev, "ARCHE2", "ARCHE5", a2va5_drug_pal, "A2vsA5_normzs_sumdev")

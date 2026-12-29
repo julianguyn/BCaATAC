@@ -133,8 +133,8 @@ drug_class_pal <- c(
     "Doxorubicin" = "#542916",
     "Paclitaxel" = "#DC7F63",
     "Docetaxel" = "#D0B5A7",
-    "Carboplatinum" = "#A4B5C9",
-    "Topotecan" = "#4194B8",
+    "Topotecan" = "#A4B5C9",
+    "Carboplatinum" = "#4194B8",
     "Gemcitabine" = "#0D3656"
 )
 

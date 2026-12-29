@@ -43,9 +43,6 @@ load("data/results/data/4-DrugResponse/CCLs/ARCHE_CCLs_associations.RData")
 gdsc_mut <- get_pset_mut("GDSC2")
 ccle_mut <- get_pset_mut("CCLE")
 
-# load in PAM50 subtyping
-load("data/results/data/3-DataExploration/ccls_subtyping_scores.RData")
-
 # get drug sensitivity data
 load("data/procdata/CCLs/sensitivity_data.RData")
 

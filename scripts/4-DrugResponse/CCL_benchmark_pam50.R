@@ -1,11 +1,10 @@
-# benchmark ARCHE drug response associatiosn with gene expression
+# benchmark ARCHE drug response associatiosn with pam50
 
 # load libraries
 suppressPackageStartupMessages({
     library(data.table)
     library(tidyverse)
     library(patchwork)
-    library(ggnewscale)
 })
 
 source("utils/get_data.R")

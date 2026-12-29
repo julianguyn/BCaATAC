@@ -301,7 +301,7 @@ plot_ClassB_dotplot <- function(toPlot, label) {
     # Dot plot
     toPlot$pairs <- factor(toPlot$pairs, levels = rev(unique(toPlot$pairs)))
     p3 <- ggplot() +
-        geom_point(data = toPlot[toPlot$meta == FALSE,], aes(x = estimate, y = pairs, size = -log(FDR), color = pset), alpha = 0.7) +
+        geom_point(data = toPlot[toPlot$meta == FALSE,], aes(x = estimate, y = pairs, size = -log(FDR), color = pset), alpha = 0.5) +
         geom_point(data = toPlot[toPlot$meta == TRUE,], aes(x = estimate, y = pairs), fill = "#981A39", shape = 24, color = "white", size = 2.25, stroke = 0.75) +
         geom_point(data = toPlot[toPlot$meta == TRUE,], aes(x = estimate, y = pairs), shape = 2, color = "black", size = 3) +
         # dummy for legend - adds NA row, run once to get legend and then comment out
@@ -319,6 +319,7 @@ plot_ClassB_dotplot <- function(toPlot, label) {
             axis.ticks = element_line(color = "gray", linewidth = 0.3),
             axis.ticks.length = unit(2, "pt"),
             axis.title.y = element_blank(),
+            axis.title.x = element_text(size = 10),
             legend.key.size = unit(0.3, "cm"),
             strip.background = element_blank(),
             strip.text = element_blank()
