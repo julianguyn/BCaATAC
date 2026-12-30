@@ -83,7 +83,10 @@ get_all_drug_sen <- function(pair, signature_scores, label, meta) {
 }
 
 #' Subfunction to plot faceted scatter plots
-plot_scatter <- function(pair, all_drug_sen, label) {
+#' 
+#' @param scales string. facet_wrap scales ("free_x" for a separate x range per PSet)
+#' 
+plot_scatter <- function(pair, all_drug_sen, label, scales = "fixed") {
 
     feature <- gsub("_.*", "", pair)
     drug <- gsub(paste0(feature, "_"), "", pair)
@@ -91,23 +94,24 @@ plot_scatter <- function(pair, all_drug_sen, label) {
     all_drug_sen$PSet <- factor(all_drug_sen$PSet, levels = names(PSet_pal))
     if ("GDSC2" %in% all_drug_sen$PSet) all_drug_sen <- all_drug_sen[!all_drug_sen$PSet == "GDSC2",]
 
-    # Pearson's correlation per PSet, shown in the facet titles
+    # Pearson's correlation per PSet, shown in the facet titles (markdown, PSet in bold)
     pset_labels <- sapply(levels(droplevels(all_drug_sen$PSet)), function(pset) {
         subset <- all_drug_sen[all_drug_sen$PSet == pset,]
-        if (nrow(subset) < 3) return(paste0(pset, " (n = ", nrow(subset), ")"))
+        if (nrow(subset) < 3) return(paste0("**", pset, "**<br>(n = ", nrow(subset), ")"))
         pc <- cor.test(subset$Score, subset$AAC, method = "pearson")
-        sprintf("%s (r = %.2f, p = %.2g, n = %d)", pset, pc$estimate, pc$p.value, nrow(subset))
+        sprintf("**%s**<br>(r = %.2f, p = %.2g, n = %d)", pset, pc$estimate, pc$p.value, nrow(subset))
     })
 
     p <- ggplot(all_drug_sen, aes(x = Score, y = AAC, fill = Subtype)) + 
         geom_point(size = 2.5, shape = 21) + 
-        facet_wrap(~PSet, ncol = length(unique(all_drug_sen$PSet)), labeller = labeller(PSet = pset_labels)) +
+        facet_wrap(~PSet, ncol = length(unique(all_drug_sen$PSet)), scales = scales, labeller = labeller(PSet = pset_labels)) +
         geom_smooth(method = "lm", se=TRUE, color = "black", aes(group = 1), show.legend = FALSE) + 
         scale_fill_manual(values = subtype_pal) +
-        guides(fill = guide_legend(override.aes = list(size = 4))) +
+        guides(fill = guide_legend(override.aes = list(size = 3))) +
         theme_bw() + 
         theme(
-            strip.background = element_rect(fill = "white"),
+            strip.background = element_blank(),
+            strip.text = ggtext::element_markdown(lineheight = 1.2),
             legend.key.size = unit(4, 'mm'),
             axis.title.y = element_text(size = 10, margin = margin(r = 10)),
             axis.title.x = element_text(size = 10)
@@ -192,10 +196,9 @@ plot_rna_associations <- function(arche, pam50, drug, arche_scores, gene_list) {
     # plot scatter plots
     p1 <- plot_scatter(paste0(arche, "_", drug), arche_sen, "ARCHE")
     p2 <- plot_scatter(paste0(pam50, "_", drug), pam50_sen, pam50_label) + theme(legend.position = "none")
-    p3 <- plot_scatter(paste0(gene, "_", drug), gene_sen, gene_label) + theme(legend.position = "none")
+    p3 <- plot_scatter(paste0(gene, "_", drug), gene_sen, gene_label, scales = "free_x") + theme(legend.position = "none")
     p <- p1 / p2 / p3 +
-        plot_layout(guides = "collect") &
-        theme(legend.position = "right")
+        plot_layout(guides = "collect")
     filename <- paste0("data/results/figures/4-DrugResponse/benchmarks/", arche, "_", drug, "/indiv_benchmarks.png")
     ggsave(filename, p, width = 12, height = 6)
 
