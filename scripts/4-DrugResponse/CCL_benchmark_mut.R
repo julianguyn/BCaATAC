@@ -352,6 +352,6 @@ p <- ggplot(toPlot, aes(x = abs(ARCHE_PCC), y = abs(Mut_PCC), color = Drug, shap
         panel.border = element_rect(color = "black", fill = NA, linewidth = 1),
         legend.key.size = unit(4, "mm")
     ) +
-    labs(shape = "Drug Biomarker Status", x = "Absolute PCC (ARCHEs)", y = "Absolute PCC (Mutation)")
+    labs(shape = "Drug Biomarker Status", x = "Absolute PBC (ARCHEs)", y = "Absolute PBC (Mutation)")
 filename <- "data/results/figures/4-DrugResponse/benchmarks/compiled/mut_all_markers.png"
 ggsave(filename, p, width = 7.5, height = 2)

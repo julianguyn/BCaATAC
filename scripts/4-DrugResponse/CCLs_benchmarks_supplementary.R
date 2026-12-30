@@ -42,7 +42,7 @@ ubr1 <- get_pset_rna("UBR1")
 ubr2 <- get_pset_rna("UBR2")
 gray <- get_pset_rna("GRAY")
 gcsi <- get_pset_rna("gCSI")
-gdsc <- get_pset_rna("GDSC2")
+#gdsc <- get_pset_rna("GDSC2")
 ccle <- get_pset_rna("CCLE")
 
 # load in mutation data
@@ -66,74 +66,21 @@ pam50_scores <- rbind(
 )
 
 ###########################################################
-# Plot associations
+# Plot paclitaxel association
 ###########################################################
 
-tozasertib_genes <- c(
-    "ENSG00000087586" = "AURKA",
-    "ENSG00000178999" = "AURKB",
-    "ENSG00000105146" = "AURKC"
-)
-
 paclitaxel_genes <- c(
-    "ENSG00000258947" = "TUBB3",
-    "ENSG00000117632" = "STMN1",
-    "ENSG00000047849" = "MAP4",
-    "ENSG00000085563" = "ABCB1"
+    "ENSG00000258947" = "TUBB3"
 )
 
-trastuzumab_genes <- c(
-    "ENSG00000141736" = "ERBB2"
+plot_rna_associations(
+    "ARCHE5", "Basal", "Paclitaxel",
+    normzs_cells_sumdev, paclitaxel_genes
 )
-
-erlotinib_genes <- c(
-    "ENSG00000146648" = "EGFR",
-    "ENSG00000123374" = "CDK2"
-)
-
-topotecan_genes <- c(
-    "ENSG00000172716" = "SLFN11"
-)
-
-PD_0325901_genes <- c(
-    "ENSG00000157764" = "BRAF",
-    "ENSG00000213281" = "NRAS",
-    "ENSG00000133703" = "KRAS",
-    "ENSG00000196712" = "NF1",
-    "ENSG00000169032" = "MAP2K1"
-)
-
-# drug targets (targeted therapies are compared against target gene expression instead of PAM50)
-tozasertib_target <- c("ENSG00000087586" = "AURKA")
-topotecan_target <- c("ENSG00000198900" = "TOP1")
-trastuzumab_target <- c("ENSG00000141736" = "ERBB2")
-erlotinib_target <- c("ENSG00000146648" = "EGFR")
-mek_target <- c("ENSG00000169032" = "MAP2K1") # PD-0325901 and trametinib
-
-# ARCHE2
-a2_tozasertib <- plot_rna_associations("ARCHE2", "Basal", "Tozasertib", normzs_cells_sumdev, tozasertib_genes, tozasertib_target)
-a2_topotecan <- plot_rna_associations("ARCHE2", "Basal", "Topotecan", normzs_cells_sumdev, topotecan_genes, topotecan_target)
-
-# ARCHE3
-a3_trastuzumab <- plot_rna_associations("ARCHE3", "Her2", "Trastuzumab", normzs_cells_sumdev, trastuzumab_genes, trastuzumab_target)
-
-# ARCHE4
-a4_erlotinib <- plot_rna_associations("ARCHE4", "Basal", "Erlotinib", normzs_cells_sumdev, erlotinib_genes, erlotinib_target)
-a4_topotecan <- plot_rna_associations("ARCHE4", "Basal", "Topotecan", normzs_cells_sumdev, topotecan_genes, topotecan_target)
-a4_PD_0325901 <- plot_rna_associations("ARCHE4", "LumA", "PD-0325901", normzs_cells_sumdev, PD_0325901_genes, mek_target)
-a4_trametinib <- plot_rna_associations("ARCHE4", "Basal", "Trametinib", normzs_cells_sumdev, PD_0325901_genes, mek_target)
-
-# ARCHE5
-a5_paclitaxel <- plot_rna_associations("ARCHE5", "Basal", "Paclitaxel", normzs_cells_sumdev, paclitaxel_genes) # chemotherapy: PAM50
-a5_erlotinib <- plot_rna_associations("ARCHE5", "Basal", "Erlotinib", normzs_cells_sumdev, erlotinib_genes, erlotinib_target)
 
 ###########################################################
 # Mutations
 ###########################################################
-
-# these won't work anymore
-#plot_mut_associations("ARCHE3", "Alpelisib", "PIK3CA", zscore_cells_sumdev)
-#plot_mut_associations("ARCHE4", "Erlotinib", "EGFR", zscore_cells_sumdev)
 
 genes <- c("NF1" = "ENSG00000196712", "BRAF" = "ENSG00000157764")
 
